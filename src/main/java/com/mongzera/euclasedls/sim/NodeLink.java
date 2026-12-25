@@ -1,0 +1,57 @@
+package com.mongzera.euclasedls.sim;
+
+import com.mongzera.euclasedls.sim.nodes.Node;
+import com.mongzera.euclasedls.sim.nodes.NodeStateChangeListener;
+import com.mongzera.euclasedls.sim.nodes.NodeType;
+import com.mongzera.euclasedls.sim.nodes.State;
+
+import java.util.ArrayList;
+
+/**
+ *  This class allows multiple nodes to share a connection
+ *  If one of the nodes is high, it sets all the connected nodes to high as well, similar to how wires work.
+ */
+
+public class NodeLink implements NodeStateChangeListener {
+    private ArrayList<Node> nodes = new ArrayList<>();
+
+    public ArrayList<Node> getNodes() {
+        return nodes;
+    }
+
+    public void addNode(Node node){
+        if(nodes.contains(node)) return;
+
+        nodes.add(node);
+        node.addNodeStateListener(this);
+    }
+
+    public void removeNode(Node node){
+        node.removeNodeStateListener(this);
+        nodes.remove(node);
+    }
+
+    @Override
+    public void onStateChange(NodeType type, byte state) {
+        if (type != NodeType.EMITTER) return;
+
+        byte resolvedState = state;
+
+        if (state == State.OFF) {
+            for (Node node : nodes) {
+                if (node.getType() == NodeType.EMITTER &&
+                        node.getState() == State.ON) {
+
+                    resolvedState = State.ON;
+                    break;
+                }
+            }
+        }
+
+        for (Node node : nodes) {
+            if (node.getType() == NodeType.RECEIVER) {
+                node.setState(resolvedState);
+            }
+        }
+    }
+}
