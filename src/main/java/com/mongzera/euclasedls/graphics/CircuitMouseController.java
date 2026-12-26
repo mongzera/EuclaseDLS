@@ -6,6 +6,7 @@ import com.mongzera.euclasedls.sim.nodes.State;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -16,11 +17,12 @@ public class CircuitMouseController extends MouseAdapter {
     private final CanvasViewport viewport;
     private final Consumer<String> status;
 
-    private final CircuitSelection selection = new CircuitSelection();
+    private final CircuitSelection selection =
+            new CircuitSelection();
+
     private CircuitGate wireSource;
 
     private Point mouse = new Point();
-
 
     private boolean panning;
     private Point lastPanPoint;
@@ -73,7 +75,7 @@ public class CircuitMouseController extends MouseAdapter {
         }
 
         if (SwingUtilities.isLeftMouseButton(e)) {
-            handleComponentPress();
+            handleComponentPress(e);
         }
 
         canvas.repaint();
@@ -89,13 +91,22 @@ public class CircuitMouseController extends MouseAdapter {
 
         mouse = viewport.toWorld(e.getPoint());
 
-        if (dragOffset != null && selected != null) {
+        if (selection.isDragging()) {
 
-            moveGate(
-                    selected,
-                    mouse.x - dragOffset.x,
-                    mouse.y - dragOffset.y
+            selection.dragTo(
+                    mouse,
+                    viewport.getWorldWidth(),
+                    viewport.getWorldHeight()
             );
+
+        } else if (selection.isMarqueeSelecting()) {
+
+            selection.updateMarquee(
+                    mouse,
+                    doc.gates()
+            );
+
+            updateSelectionStatus();
         }
 
         canvas.repaint();
@@ -119,8 +130,23 @@ public class CircuitMouseController extends MouseAdapter {
         }
 
         if (SwingUtilities.isLeftMouseButton(e)) {
-            dragOffset = null;
+
+            if (selection.isMarqueeSelecting()) {
+
+                mouse = viewport.toWorld(e.getPoint());
+
+                selection.updateMarquee(
+                        mouse,
+                        doc.gates()
+                );
+
+                updateSelectionStatus();
+            }
+
+            selection.endGesture();
         }
+
+        canvas.repaint();
     }
 
     @Override
@@ -128,7 +154,9 @@ public class CircuitMouseController extends MouseAdapter {
 
         e.consume();
 
-        if (panning || dragOffset != null) return;
+        if (panning || selection.isInteracting()) {
+            return;
+        }
 
         mouse = viewport.zoomAt(
                 e.getPoint(),
@@ -148,16 +176,21 @@ public class CircuitMouseController extends MouseAdapter {
     private void beginPan(MouseEvent e) {
 
         panning = true;
-        dragOffset = null;
+
+        selection.endGesture();
 
         lastPanPoint = e.getLocationOnScreen();
 
         canvas.setCursor(Cursor.getPredefinedCursor(
                 Cursor.MOVE_CURSOR
         ));
+
+        canvas.repaint();
     }
 
     private void updatePan(MouseEvent e) {
+
+        if (lastPanPoint == null) return;
 
         Point current = e.getLocationOnScreen();
 
@@ -270,7 +303,7 @@ public class CircuitMouseController extends MouseAdapter {
 
             CircuitGate gate = gates.get(k);
 
-            // Toggle terminal unless selecting with modifiers
+            // Toggle terminals without affecting selection
             if (!ctrl && !shift &&
                     gate.kind == CircuitGate.Kind.TERMINAL_NODE) {
 
@@ -305,8 +338,8 @@ public class CircuitMouseController extends MouseAdapter {
 
             } else {
 
-                // Preserve the group when clicking
-                // an already selected component.
+                // Clicking an already selected component
+                // preserves the entire selection.
                 if (!selection.contains(gate)) {
                     selection.selectOnly(gate);
                 }
@@ -322,7 +355,12 @@ public class CircuitMouseController extends MouseAdapter {
         // Empty canvas: begin rectangular selection
         wireSource = null;
 
-        selection.beginMarquee(mouse, ctrl || shift);
+        selection.beginMarquee(
+                mouse,
+                ctrl || shift
+        );
+
+        updateSelectionStatus();
     }
 
     private void moveGate(CircuitGate gate, int x, int y) {
@@ -340,6 +378,24 @@ public class CircuitMouseController extends MouseAdapter {
         ));
     }
 
+    private void updateSelectionStatus() {
+
+        int count = selection.size();
+
+        if (count == 0) {
+
+            status.accept("No components selected.");
+
+        } else if (count == 1) {
+
+            status.accept("1 component selected.");
+
+        } else {
+
+            status.accept(count + " components selected.");
+        }
+    }
+
     // --------------------------------------------------
     // Editor actions
     // --------------------------------------------------
@@ -355,13 +411,20 @@ public class CircuitMouseController extends MouseAdapter {
 
         int offset = (doc.gates().size() % 6) * 12;
 
-        selected = doc.add(kind, center.x, center.y);
+        CircuitGate gate = doc.add(
+                kind,
+                center.x,
+                center.y
+        );
 
         moveGate(
-                selected,
+                gate,
                 center.x - CircuitGate.WIDTH / 2 + offset,
                 center.y - CircuitGate.HEIGHT / 2 + offset
         );
+
+        selection.endGesture();
+        selection.selectOnly(gate);
 
         wireSource = null;
 
@@ -373,18 +436,39 @@ public class CircuitMouseController extends MouseAdapter {
 
     public void deleteSelection() {
 
-        if (selected == null) return;
+        if (selection.isEmpty()) return;
 
-        if (wireSource == selected) {
-            wireSource = null;
+        int count = selection.size();
+
+        // Copy the selected components before modifying
+        // the circuit document.
+        for (CircuitGate gate :
+                new ArrayList<>(selection.getSelected())) {
+
+            if (wireSource == gate) {
+                wireSource = null;
+            }
+
+            doc.remove(gate);
         }
 
-        doc.remove(selected);
+        selection.clear();
 
-        selected = null;
-        dragOffset = null;
+        status.accept(
+                count + (count == 1
+                        ? " component deleted."
+                        : " components deleted.")
+        );
 
-        status.accept("Gate deleted.");
+        canvas.repaint();
+    }
+
+    public void selectAll() {
+
+        selection.endGesture();
+        selection.selectAll(doc.gates());
+
+        updateSelectionStatus();
 
         canvas.repaint();
     }
@@ -392,6 +476,8 @@ public class CircuitMouseController extends MouseAdapter {
     public void cancelWire() {
 
         wireSource = null;
+
+        selection.endGesture();
 
         status.accept("Connection cancelled.");
 
@@ -402,9 +488,8 @@ public class CircuitMouseController extends MouseAdapter {
 
         endPan();
 
-        selected = null;
+        selection.clear();
         wireSource = null;
-        dragOffset = null;
 
         if (sample) {
             doc.sample();

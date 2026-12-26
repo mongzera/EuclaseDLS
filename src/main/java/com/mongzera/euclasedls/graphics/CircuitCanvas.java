@@ -54,6 +54,12 @@ public class CircuitCanvas extends JPanel {
                 "cancelWire",
                 controller::cancelWire
         );
+
+        bind(
+                "ctrl A",
+                "selectAll",
+                controller::selectAll
+        );
     }
 
     // --------------------------------------------------
@@ -120,9 +126,37 @@ public class CircuitCanvas extends JPanel {
             drawGrid(g);
             drawWires(g);
             drawComponents(g);
+            drawMarquee(g);
 
         } finally {
             g.dispose();
+        }
+    }
+
+    private void drawMarquee(Graphics2D g) {
+
+        Rectangle marquee = controller
+                .getSelection()
+                .getMarquee();
+
+        if (marquee == null) return;
+
+        Graphics2D d = (Graphics2D) g.create();
+
+        try {
+            d.setColor(new Color(107, 166, 255, 35));
+            d.fill(marquee);
+
+            d.setColor(CircuitPainter.ACCENT);
+
+            d.setStroke(new BasicStroke(
+                    (float) (1.5 / viewport.getZoom())
+            ));
+
+            d.draw(marquee);
+
+        } finally {
+            d.dispose();
         }
     }
 
@@ -180,14 +214,14 @@ public class CircuitCanvas extends JPanel {
 
     private void drawComponents(Graphics2D g) {
 
-        CircuitGate selected = controller.getSelected();
+        CircuitSelection selection = controller.getSelection();
 
         for (CircuitGate gate : doc.gates()) {
 
             CircuitPainter.gate(
                     g,
                     gate,
-                    gate == selected,
+                    selection.contains(gate),
                     doc
             );
         }
