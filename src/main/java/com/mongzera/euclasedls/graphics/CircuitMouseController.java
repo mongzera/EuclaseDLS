@@ -62,6 +62,7 @@ public class CircuitMouseController extends MouseAdapter {
     @Override
     public void mousePressed(MouseEvent e) {
 
+        canvas.finishRename(true);
         canvas.requestFocusInWindow();
 
         if (SwingUtilities.isMiddleMouseButton(e)) {
@@ -72,6 +73,19 @@ public class CircuitMouseController extends MouseAdapter {
         if (panning) return;
 
         mouse = viewport.toWorld(e.getPoint());
+
+        if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+            for (CircuitGate gate : doc.gates().reversed()) {
+                if (gate.terminal() != null && gate.labelBounds().contains(mouse)) {
+                    selection.endGesture();
+                    selection.selectOnly(gate);
+                    wireSource = null;
+                    canvas.rename(gate);
+                    return;
+                }
+                if (gate.bounds().contains(mouse)) break;
+            }
+        }
 
         if (handlePinPress(e)) {
             canvas.repaint();
@@ -158,6 +172,7 @@ public class CircuitMouseController extends MouseAdapter {
 
         e.consume();
 
+        canvas.finishRename(true);
         if (panning || selection.isInteracting()) {
             return;
         }

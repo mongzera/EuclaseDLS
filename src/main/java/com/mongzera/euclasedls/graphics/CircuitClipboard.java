@@ -14,6 +14,7 @@ final class CircuitClipboard {
             int x,
             int y,
             byte[] inputStates,
+            String terminalName,
             byte terminalState
     ) {}
 
@@ -100,6 +101,7 @@ final class CircuitClipboard {
                     gate.x - minX,
                     gate.y - minY,
                     inputStates,
+                    gate.terminal() == null ? null : gate.terminal().getName(),
                     gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE
                             ? gate.outputs[0].getState()
                             : State.OFF
@@ -167,6 +169,8 @@ final class CircuitClipboard {
                         snapshot.inputStates()[i]
                 );
             }
+
+            if (gate.terminal() != null) gate.terminal().setName(snapshot.terminalName());
 
             // Restore external terminal state
             if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {

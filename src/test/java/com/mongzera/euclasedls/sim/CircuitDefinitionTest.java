@@ -5,6 +5,11 @@ import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition.Connection;
 import com.mongzera.euclasedls.sim.circuit.GateDefinition;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import com.mongzera.euclasedls.persistence.CircuitJson;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.util.*;
 
@@ -80,7 +85,37 @@ class CircuitDefinitionTest {
 
     @Test
     void allFourBitSumsWithCarry() {
-        Circuit adder = fourBitAdder().instantiate();
+        verifyFourBitAdder(fourBitAdder().instantiate());
+    }
+
+    @Test
+    void nestedJsonRoundTrip(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("adder.json");
+        CircuitDefinition original = fourBitAdder();
+        CircuitJson.save(file, original);
+        CircuitDefinition loaded = CircuitJson.load(file);
+        assertEquals(original, loaded);
+        verifyFourBitAdder(loaded.instantiate());
+    }
+
+    @Test
+    void invalidFilesAreRejected(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("bad.json");
+        CircuitJson.save(file, HALF);
+        String json = Files.readString(file);
+        for (String bad : List.of("", "{", "null", json + " garbage",
+                json.replace("\"version\": 1", "\"version\": 2"),
+                json.replace("\"XOR\"", "\"UNKNOWN\""),
+                json.replace("\"id\": \"sum\"", "\"id\": \"carry\""),
+                json.replace("\"source\": \"sum\"", "\"source\": \"unknown\""),
+                json.replace("\"output\": 0", "\"output\": 99"),
+                json.replace("\"input\": 0", "\"input\": null"))) {
+            Files.writeString(file, bad);
+            assertThrows(IOException.class, () -> CircuitJson.load(file), bad);
+        }
+    }
+
+    private void verifyFourBitAdder(Circuit adder) {
         for (int bits = 0; bits < 512; bits++) {
             int a = bits & 15;
             int b = (bits >> 4) & 15;

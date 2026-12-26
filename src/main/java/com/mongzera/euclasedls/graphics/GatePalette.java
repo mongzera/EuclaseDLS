@@ -1,5 +1,10 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.persistence.ComponentLibrary;
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -10,6 +15,8 @@ public final class GatePalette extends JPanel {
             new Color(25, 34, 46);
 
     private final JPanel slots;
+    private final Map<Path, SlotButton> files = new LinkedHashMap<>();
+    private final JButton refresh = new JButton("Refresh");
 
     @FunctionalInterface
     public interface IconPainter {
@@ -39,7 +46,12 @@ public final class GatePalette extends JPanel {
         title.setFont(title.getFont().deriveFont(Font.BOLD, 15f));
         title.setBorder(new EmptyBorder(14, 12, 14, 12));
 
-        add(title, BorderLayout.NORTH);
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBackground(BACKGROUND);
+        header.add(title, BorderLayout.CENTER);
+        refresh.setVisible(false);
+        header.add(refresh, BorderLayout.EAST);
+        add(header, BorderLayout.NORTH);
 
         // Two-column component grid
         slots = new JPanel(new GridLayout(0, 2, 8, 8));
@@ -85,7 +97,42 @@ public final class GatePalette extends JPanel {
         slots.repaint();
     }
 
+    void onRefresh(Path directory, Runnable action) {
+        refresh.setToolTipText("Reload components from " + directory);
+        refresh.addActionListener(event -> action.run());
+        refresh.setVisible(true);
+    }
+
+    void setRefreshing(boolean busy) {
+        refresh.setEnabled(!busy);
+    }
+
+    void registerFile(Path path, CircuitDefinition definition, CircuitCanvas canvas) {
+        Path file = path.toAbsolutePath().normalize();
+        SlotButton button = new SlotButton(definition.name(), GatePainter::drawCustom,
+                () -> canvas.addCircuit(definition));
+        button.setToolTipText(definition.name() + " - " + file);
+        SlotButton old = files.put(file, button);
+        if (old != null) slots.remove(old);
+        slots.add(button);
+        slots.revalidate();
+        slots.repaint();
+    }
+
+    void applyLibrary(Path directory, ComponentLibrary library, CircuitCanvas canvas) {
+        Path root = directory.toAbsolutePath().normalize();
+        files.entrySet().removeIf(entry -> {
+            if (!root.equals(entry.getKey().getParent())) return false;
+            slots.remove(entry.getValue());
+            return true;
+        });
+        library.entries().forEach((path, definition) -> registerFile(path, definition, canvas));
+        slots.revalidate();
+        slots.repaint();
+    }
+
     public void clearSlots() {
+        files.clear();
         slots.removeAll();
         slots.revalidate();
         slots.repaint();

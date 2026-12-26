@@ -125,4 +125,36 @@ class CircuitDocumentTest {
             assertEquals(1, out.inputs[0].getState());
         });
     }
+
+    @Test
+    void renameOnCanvasPreservesSignalAndCopiedNames() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            CircuitDocument doc = new CircuitDocument();
+            CircuitCanvas canvas = new CircuitCanvas(doc, message -> {});
+            canvas.setSize(800, 500);
+            CircuitGate source = doc.add(INPUT_TERMINAL_NODE, 100, 100);
+            CircuitGate target = doc.add(OUTPUT_TERMINAL_NODE, 350, 100);
+            doc.connect(source, target, 0);
+            source.outputs[0].toggle();
+            for (CircuitGate gate : List.of(source, target)) {
+                canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED,
+                        System.currentTimeMillis(), 0, gate.x + 55, gate.y + 5, 2, false, MouseEvent.BUTTON1));
+                var field = (javax.swing.JTextField) canvas.getComponent(0);
+                field.setText(gate == source ? " A " : "Sum");
+                field.postActionEvent();
+                assertEquals(0, canvas.getComponentCount());
+            }
+            canvas.rename(target);
+            ((javax.swing.JTextField) canvas.getComponent(0)).setText("Discard");
+            canvas.finishRename(false);
+            assertEquals(1, target.inputs[0].getState());
+            var definition = doc.toDefinition("Pass");
+            assertEquals(List.of("A"), definition.inputs());
+            assertEquals(List.of("Sum"), definition.outputs());
+            CircuitClipboard clipboard = new CircuitClipboard();
+            clipboard.copy(doc, doc.gates());
+            var copy = clipboard.paste(doc, new Point(100, 250), 800, 500);
+            assertEquals("Sum", copy.get(1).terminal().getName());
+        });
+    }
 }

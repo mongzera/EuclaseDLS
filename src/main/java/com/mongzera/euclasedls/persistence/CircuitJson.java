@@ -1,0 +1,125 @@
+package com.mongzera.euclasedls.persistence;
+
+import com.google.gson.*;
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition.Connection;
+import com.mongzera.euclasedls.sim.circuit.GateDefinition;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+
+/** Version 1 embeds subcircuits so a file never depends on an external library. */
+public final class CircuitJson {
+    private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT)
+            .setPrettyPrinting().create();
+
+    private CircuitJson() {}
+
+    public static void save(Path file, CircuitDefinition definition) throws IOException {
+        JsonObject root = new JsonObject();
+        root.addProperty("version", 1);
+        root.add("circuit", encode(definition));
+        validate(root);
+        Files.writeString(file, JSON.toJson(root));
+    }
+
+    public static CircuitDefinition load(Path file) throws IOException {
+        try {
+            return validate(JSON.fromJson(Files.readString(file), JsonObject.class));
+        } catch (JsonParseException error) {
+            throw new IOException("Malformed circuit JSON: " + error.getMessage(), error);
+        }
+    }
+
+    private static CircuitDefinition validate(JsonObject root) throws IOException {
+        try {
+            if (root == null || number(root, "version") != 1) {
+                throw new IllegalArgumentException("Expected circuit file version 1");
+            }
+            CircuitDefinition definition = decode(field(root, "circuit").getAsJsonObject());
+            definition.instantiate();
+            return definition;
+        } catch (IllegalArgumentException | IllegalStateException error) {
+            throw new IOException("Invalid circuit: " + error.getMessage(), error);
+        }
+    }
+
+    private static JsonObject encode(CircuitDefinition definition) {
+        JsonObject result = new JsonObject();
+        result.addProperty("name", definition.name());
+        result.add("inputs", JSON.toJsonTree(definition.inputs()));
+        result.add("outputs", JSON.toJsonTree(definition.outputs()));
+        JsonArray parts = new JsonArray();
+        new TreeMap<>(definition.components()).forEach((id, gate) -> {
+            JsonObject part = new JsonObject();
+            part.addProperty("id", id);
+            if (gate instanceof CircuitDefinition child) {
+                part.addProperty("type", "CIRCUIT");
+                part.add("definition", encode(child));
+            } else {
+                part.addProperty("type", ((GateDefinition.Basic) gate).name());
+            }
+            parts.add(part);
+        });
+        result.add("components", parts);
+        result.add("connections", JSON.toJsonTree(definition.connections()));
+        return result;
+    }
+
+    private static CircuitDefinition decode(JsonObject data) {
+        String name = text(field(data, "name"));
+        List<String> inputs = labels(data, "inputs");
+        List<String> outputs = labels(data, "outputs");
+        Map<String, GateDefinition> components = new HashMap<>();
+        for (JsonElement item : field(data, "components").getAsJsonArray()) {
+            JsonObject part = item.getAsJsonObject();
+            String id = text(field(part, "id"));
+            String type = text(field(part, "type"));
+            GateDefinition gate = type.equals("CIRCUIT")
+                    ? decode(field(part, "definition").getAsJsonObject())
+                    : GateDefinition.Basic.valueOf(type);
+            if (components.put(id, gate) != null) throw new IllegalArgumentException("Duplicate ID " + id);
+        }
+        List<Connection> connections = new ArrayList<>();
+        Set<Integer> driven = new HashSet<>();
+        for (JsonElement item : field(data, "connections").getAsJsonArray()) {
+            JsonObject wire = item.getAsJsonObject();
+            Connection connection = new Connection(text(field(wire, "source")), number(wire, "output"),
+                    text(field(wire, "target")), number(wire, "input"));
+            connections.add(connection);
+            if (connection.target().equals(CircuitDefinition.OUTPUT)) driven.add(connection.input());
+        }
+        if (outputs.isEmpty() || driven.size() != outputs.size()) {
+            throw new IllegalArgumentException(name + " needs connected output terminals");
+        }
+        return new CircuitDefinition(name, inputs, outputs, components, connections);
+    }
+
+    private static List<String> labels(JsonObject data, String key) {
+        List<String> names = new ArrayList<>();
+        for (JsonElement label : field(data, key).getAsJsonArray()) names.add(text(label));
+        return names;
+    }
+
+    private static JsonElement field(JsonObject data, String key) {
+        if (!data.has(key) || data.get(key).isJsonNull()) throw new IllegalArgumentException("Missing " + key);
+        return data.get(key);
+    }
+
+    private static String text(JsonElement value) {
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString() || value.getAsString().isBlank()) {
+            throw new IllegalArgumentException("Expected a non-empty string");
+        }
+        return value.getAsString();
+    }
+
+    private static int number(JsonObject data, String key) {
+        JsonElement value = field(data, key);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+            throw new IllegalArgumentException("Expected integer for " + key);
+        }
+        return Integer.parseInt(value.getAsString());
+    }
+}

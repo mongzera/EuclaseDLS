@@ -6,6 +6,8 @@ import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.util.function.Consumer;
 
 public class CircuitCanvas extends JPanel {
@@ -23,6 +25,8 @@ public class CircuitCanvas extends JPanel {
             Consumer<String> status
     ) {
         this.doc = doc;
+        setLayout(null);
+        ToolTipManager.sharedInstance().registerComponent(this);
 
         setBackground(CircuitPainter.BACKGROUND);
         setFocusable(true);
@@ -43,6 +47,11 @@ public class CircuitCanvas extends JPanel {
         addMouseListener(controller);
         addMouseMotionListener(controller);
         addMouseWheelListener(controller);
+
+        bind("F2", "renameTerminal", () -> {
+            var selected = controller.getSelection().getSelected();
+            if (selected.size() == 1) rename(selected.iterator().next());
+        });
 
         bind(
                 "DELETE",
@@ -78,6 +87,57 @@ public class CircuitCanvas extends JPanel {
     // --------------------------------------------------
     // Public interface
     // --------------------------------------------------
+
+    @Override
+    public String getToolTipText(java.awt.event.MouseEvent event) {
+        Point point = viewport.toWorld(event.getPoint());
+        for (CircuitGate gate : doc.gates()) {
+            if (gate.terminal() != null && gate.labelBounds().contains(point)) {
+                return "Double-click or press F2 on a selected terminal to rename";
+            }
+        }
+        return null;
+    }
+
+    private JTextField nameField;
+    private CircuitGate editing;
+
+    void rename(CircuitGate gate) {
+        if (gate.terminal() == null || nameField != null) return;
+        editing = gate;
+        JTextField field = new JTextField(gate.terminal().getName());
+        nameField = field;
+        Rectangle label = gate.labelBounds();
+        Point center = viewport.toScreen(new Point(label.x + label.width / 2, label.y + label.height / 2));
+        int width = Math.max(150, field.getPreferredSize().width + 16);
+        int height = field.getPreferredSize().height;
+        field.setBounds(Math.max(0, Math.min(center.x - width / 2, getWidth() - width)),
+                Math.max(0, center.y - height / 2), width, height);
+        field.addActionListener(e -> finishRename(true));
+        field.registerKeyboardAction(e -> finishRename(false), KeyStroke.getKeyStroke("ESCAPE"), WHEN_FOCUSED);
+        field.addFocusListener(new FocusAdapter() {
+            @Override public void focusLost(FocusEvent e) {
+                if (field == nameField) finishRename(true);
+            }
+        });
+        add(field);
+        field.selectAll();
+        field.requestFocusInWindow();
+        repaint();
+    }
+
+    void finishRename(boolean commit) {
+        if (nameField == null) return;
+        JTextField field = nameField;
+        nameField = null;
+        String name = field.getText().strip();
+        if (commit && !name.isBlank()) editing.terminal().setName(name);
+        editing = null;
+        boolean focused = field.isFocusOwner();
+        remove(field);
+        if (focused) requestFocusInWindow();
+        repaint();
+    }
 
     void addGate(CircuitGate.Kind kind) {
         controller.addGate(kind);

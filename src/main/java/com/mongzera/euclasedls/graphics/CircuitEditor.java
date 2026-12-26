@@ -2,6 +2,13 @@ package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import com.mongzera.euclasedls.sim.circuit.TerminalNode;
+import com.mongzera.euclasedls.persistence.CircuitJson;
+import com.mongzera.euclasedls.persistence.ComponentLibrary;
+import java.util.concurrent.ExecutionException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.swing.*;
@@ -9,6 +16,8 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
 public final class CircuitEditor {
+
+    private static final Path LIBRARY = Path.of(System.getProperty("user.home"), "EuclaseDLS", "components");
 
     private static final Color PANEL =
             new Color(25, 34, 46);
@@ -48,6 +57,8 @@ public final class CircuitEditor {
         toolbar.add(button("Create Component", () ->
                 createComponent(canvas, document, palette, status)));
 
+        toolbar.add(button("Load Component", () -> loadComponent(canvas, palette, status)));
+
         JScrollPane scroll = new JScrollPane(canvas);
 
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -66,15 +77,44 @@ public final class CircuitEditor {
 
         canvas.reset(true);
 
+        palette.onRefresh(LIBRARY, () -> refreshLibrary(canvas, palette, status));
         frame.setVisible(true);
+        refreshLibrary(canvas, palette, status);
     }
 
     // --------------------------------------------------
     // Component palette
     // --------------------------------------------------
 
+    private static void refreshLibrary(CircuitCanvas canvas, GatePalette palette, JLabel status) {
+        palette.setRefreshing(true);
+        new SwingWorker<ComponentLibrary, Void>() {
+            @Override protected ComponentLibrary doInBackground() throws IOException {
+                return ComponentLibrary.scan(LIBRARY);
+            }
+
+            @Override protected void done() {
+                palette.setRefreshing(false);
+                try {
+                    ComponentLibrary library = get();
+                    palette.applyLibrary(LIBRARY, library, canvas);
+                    String message = library.entries().size() + " components loaded from " + LIBRARY;
+                    if (!library.errors().isEmpty()) {
+                        message += " (skipped " + library.errors().size() + "). " + library.errors().get(0);
+                    }
+                    status.setText(message);
+                } catch (ExecutionException error) {
+                    status.setText("Cannot refresh library: " + error.getCause().getMessage());
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
     private static void createComponent(CircuitCanvas canvas, CircuitDocument document,
                                         GatePalette palette, JLabel status) {
+        canvas.finishRename(true);
         JPanel fields = new JPanel(new GridLayout(0, 2, 8, 6));
         JTextField name = new JTextField(18);
         fields.add(new JLabel("Component name"));
@@ -97,8 +137,9 @@ public final class CircuitEditor {
 
         JScrollPane form = new JScrollPane(fields);
         form.setPreferredSize(new Dimension(450, Math.min(360, fields.getPreferredSize().height + 8)));
-        Object[] message = {"Add the entire canvas to this session's palette.",
-                "Unwired inputs start at 0. Switch states are temporary.", form};
+        JCheckBox save = new JCheckBox("Save a copy as JSON");
+        Object[] message = {"Save in the default components folder to load automatically on startup.",
+                "Unwired inputs start at 0. Switch states are temporary.", form, save};
         while (JOptionPane.showConfirmDialog(canvas, message, "Create Component",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
             if (name.getText().isBlank() || labels.values().stream().anyMatch(f -> f.getText().isBlank())) {
@@ -108,15 +149,61 @@ public final class CircuitEditor {
             try {
                 CircuitDefinition definition = document.toDefinition(name.getText().strip(),
                         terminal -> labels.get(terminal).getText().strip());
+                if (save.isSelected()) {
+                    Path file = saveComponent(canvas, definition);
+                    if (file == null) continue;
+                    palette.registerFile(file, definition, canvas);
+                } else {
+                    palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
+                }
                 labels.forEach((terminal, field) -> terminal.setName(field.getText().strip()));
-                palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
-                status.setText(definition.name() + " added to the palette for this session.");
+                status.setText(definition.name() + (save.isSelected() ? " saved and added to the palette." : " added to the palette for this session."));
                 canvas.repaint();
+            } catch (IOException error) {
+                JOptionPane.showMessageDialog(canvas, error.getMessage(), "Cannot save component",
+                        JOptionPane.ERROR_MESSAGE);
+                continue;
             } catch (IllegalArgumentException error) {
                 JOptionPane.showMessageDialog(canvas, error.getMessage(), "Cannot create component",
                         JOptionPane.WARNING_MESSAGE);
             }
             return;
+        }
+    }
+
+    private static JFileChooser componentChooser() {
+        JFileChooser chooser = new JFileChooser(LIBRARY.toFile());
+        chooser.setFileFilter(new FileNameExtensionFilter("EuclaseDLS component (*.json)", "json"));
+        return chooser;
+    }
+
+    private static Path saveComponent(CircuitCanvas canvas, CircuitDefinition definition) throws IOException {
+        JFileChooser chooser = componentChooser();
+        chooser.setDialogTitle("Save Component");
+        chooser.setSelectedFile(new java.io.File(chooser.getCurrentDirectory(), definition.name().replaceAll("[^a-zA-Z0-9 _-]", "_") + ".json"));
+        if (chooser.showSaveDialog(canvas) != JFileChooser.APPROVE_OPTION) return null;
+        Path file = chooser.getSelectedFile().toPath();
+        if (!file.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
+            file = Path.of(file + ".json");
+        }
+        if (Files.exists(file) && JOptionPane.showConfirmDialog(canvas,
+                "Replace " + file.getFileName() + "?", "Confirm overwrite",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return null;
+        CircuitJson.save(file, definition);
+        return file;
+    }
+
+    private static void loadComponent(CircuitCanvas canvas, GatePalette palette, JLabel status) {
+        JFileChooser chooser = componentChooser();
+        chooser.setDialogTitle("Load Component");
+        if (chooser.showOpenDialog(canvas) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            CircuitDefinition definition = CircuitJson.load(chooser.getSelectedFile().toPath());
+            palette.registerFile(chooser.getSelectedFile().toPath(), definition, canvas);
+            status.setText(definition.name() + " loaded. Select it in the palette to place it.");
+        } catch (IOException error) {
+            JOptionPane.showMessageDialog(canvas, error.getMessage(), "Cannot load component",
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 

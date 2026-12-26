@@ -1,0 +1,68 @@
+package com.mongzera.euclasedls.graphics;
+
+import com.mongzera.euclasedls.persistence.CircuitJson;
+import com.mongzera.euclasedls.persistence.ComponentLibrary;
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.swing.*;
+import java.awt.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ComponentLibraryTest {
+    @Test
+    void refreshPreservesSessionAndPlacedGates(@TempDir Path home) throws Exception {
+        Path root = home.resolve("components");
+        assertTrue(ComponentLibrary.scan(root).entries().isEmpty());
+        CircuitDefinition pass = new CircuitDefinition("Pass", List.of("A"), List.of("Y"), Map.of(),
+                List.of(new CircuitDefinition.Connection("$input", 0, "$output", 0)));
+        Path file = root.resolve("pass.JSON");
+        CircuitJson.save(file, pass);
+        Files.writeString(root.resolve("broken.json"), "{");
+        Files.writeString(root.resolve("ignored.txt"), "text");
+        ComponentLibrary library = ComponentLibrary.scan(root);
+        assertEquals(Map.of(file, pass), library.entries());
+        assertEquals(1, library.errors().size());
+        Files.delete(file);
+        ComponentLibrary removed = ComponentLibrary.scan(root);
+        SwingUtilities.invokeAndWait(() -> {
+            CircuitDocument doc = new CircuitDocument();
+            CircuitCanvas canvas = new CircuitCanvas(doc, ignored -> {});
+            GatePalette palette = new GatePalette();
+            palette.addSlot("Session", GatePainter::drawCustom, () -> {});
+            palette.registerFile(home.resolve("external.json"), pass, canvas);
+            palette.applyLibrary(root, library, canvas);
+            palette.applyLibrary(root, library, canvas);
+            palette.registerFile(file, pass, canvas);
+            assertEquals(3, palette.getSlotCount());
+            JButton slot = findSlot(palette, file);
+            assertNotNull(slot);
+            slot.doClick(0);
+            slot.doClick(0);
+            palette.applyLibrary(root, removed, canvas);
+            assertEquals(2, palette.getSlotCount());
+            assertEquals(2, doc.gates().size());
+            doc.gates().get(0).inputs[0].toggle();
+            assertEquals(1, doc.gates().get(0).outputs[0].getState());
+            assertEquals(0, doc.gates().get(1).outputs[0].getState());
+        });
+    }
+
+    private JButton findSlot(Container parent, Path file) {
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JButton button && button.getToolTipText() != null &&
+                    button.getToolTipText().endsWith(file.toString())) return button;
+            if (child instanceof Container nested) {
+                JButton found = findSlot(nested, file);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+}

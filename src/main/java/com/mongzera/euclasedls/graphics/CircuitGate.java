@@ -66,6 +66,20 @@ final class CircuitGate {
         return (int) Math.ceil(LABEL.getStringBounds(text, METRICS).getWidth());
     }
 
+    TerminalNode terminal() {
+        return switch (kind) {
+            case INPUT_TERMINAL_NODE -> (TerminalNode) outputs[0];
+            case OUTPUT_TERMINAL_NODE -> (TerminalNode) inputs[0];
+            default -> null;
+        };
+    }
+
+    Rectangle labelBounds() {
+        int center = x + (kind == Kind.INPUT_TERMINAL_NODE ? 40 : 70);
+        int size = Math.max(70, textWidth(terminal().getName()) + 8);
+        return new Rectangle(center - size / 2, y - 6, size, 20);
+    }
+
     Rectangle bounds() { return new Rectangle(x, y, width, height); }
 
     private int pinY(int index, int count) {
