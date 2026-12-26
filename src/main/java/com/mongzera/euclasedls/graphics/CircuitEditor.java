@@ -293,7 +293,16 @@ public final class CircuitEditor {
         title.putClientProperty("FlatLaf.styleClass", "h3");
         toolbar.add(title);
         toolbar.add(Box.createHorizontalStrut(20));
-        toolbar.add(button("Example", () -> projects.reset(true)));
+        JButton examples = new JButton("Examples  \u25be");
+        examples.setMargin(new Insets(5, 12, 5, 12));
+        JPopupMenu menu = new JPopupMenu();
+        for (var example : CircuitExamples.ALL) {
+            JMenuItem item = new JMenuItem(example.name());
+            item.addActionListener(event -> projects.showExample(example));
+            menu.add(item);
+        }
+        examples.addActionListener(event -> menu.show(examples, 0, examples.getHeight()));
+        toolbar.add(examples);
         toolbar.add(Box.createHorizontalStrut(6));
         toolbar.add(button("Clear", () -> projects.reset(false)));
         toolbar.add(Box.createHorizontalStrut(6));

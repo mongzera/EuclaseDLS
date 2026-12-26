@@ -60,6 +60,15 @@ final class ProjectMenu extends JMenu {
         if (mayReplace()) frame.dispose();
     }
 
+    void showExample(CircuitExamples.Example example) {
+        if (!mayReplace()) return;
+        canvas.openProject(example.project(canvas.getWidth(), canvas.getHeight()));
+        file = null;
+        checkpoint = canvas.snapshot();
+        updateTitle();
+        status.setText(example.name() + " loaded.");
+    }
+
     void reset(boolean example) {
         if (!mayReplace()) return;
         canvas.reset(example);
