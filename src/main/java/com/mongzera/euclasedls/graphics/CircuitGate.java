@@ -11,7 +11,7 @@ import java.util.Objects;
 
 /** Visual placement and references to the real simulation nodes. */
 final class CircuitGate {
-    enum Kind { INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT, CUSTOM }
+    enum Kind { INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT, CUSTOM, NOTE }
     static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 13);
     private static final FontRenderContext METRICS = new FontRenderContext(null, true, true);
     private static int inputTerminalNodeCount;
@@ -21,13 +21,23 @@ final class CircuitGate {
     final GateDefinition definition;
     final Node[] inputs;
     final Node[] outputs;
-    final int width, height;
+    int width;
+    final int height;
+    int turns;
+    private String note;
     int x, y;
 
     CircuitGate(Kind kind, CircuitDefinition custom, int x, int y) {
         this.kind = kind;
         this.x = x;
         this.y = y;
+        if (kind == Kind.NOTE) {
+            definition = null;
+            inputs = outputs = new Node[0];
+            height = 32;
+            setLabel("Note");
+            return;
+        }
         if (kind == Kind.INPUT_TERMINAL_NODE) {
             InputTerminalNode node = new InputTerminalNode();
             node.setName("Input Terminal " + inputTerminalNodeCount++);
@@ -74,20 +84,53 @@ final class CircuitGate {
         };
     }
 
-    Rectangle labelBounds() {
-        int center = x + (kind == Kind.INPUT_TERMINAL_NODE ? 40 : 70);
-        int size = Math.max(70, textWidth(terminal().getName()) + 8);
-        return new Rectangle(center - size / 2, y - 6, size, 20);
+    String label() {
+        return terminal() == null ? note : terminal().getName();
     }
 
-    Rectangle bounds() { return new Rectangle(x, y, width, height); }
+    void setLabel(String text) {
+        if (kind == Kind.NOTE) {
+            note = text;
+            width = Math.max(60, textWidth(text) + 24);
+        } else {
+            terminal().setName(text);
+        }
+    }
+
+    java.awt.geom.AffineTransform transform() {
+        var transform = java.awt.geom.AffineTransform.getTranslateInstance(x, y);
+        transform.quadrantRotate(turns, width / 2, height / 2);
+        return transform;
+    }
+
+    Rectangle worldBounds(Rectangle local) {
+        return transform().createTransformedShape(local).getBounds();
+    }
+
+    Rectangle labelBounds() {
+        if (kind == Kind.NOTE) return bounds();
+        int center = kind == Kind.INPUT_TERMINAL_NODE ? 40 : 70;
+        int size = Math.max(70, textWidth(label()) + 8);
+        return worldBounds(new Rectangle(center - size / 2, -6, size, 20));
+    }
+
+    Rectangle bounds() { return worldBounds(new Rectangle(0, 0, width, height)); }
 
     private int pinY(int index, int count) {
         Objects.checkIndex(index, count);
         int top = kind == Kind.CUSTOM ? 32 : 8;
-        return y + top + (2 * index + 1) * (height - top - 8) / (2 * count);
+        return top + (2 * index + 1) * (height - top - 8) / (2 * count);
     }
 
-    Point inputPoint(int index) { return new Point(x, pinY(index, inputs.length)); }
-    Point outputPoint(int index) { return new Point(x + width, pinY(index, outputs.length)); }
+    int inputY(int index) { return pinY(index, inputs.length); }
+    int outputY(int index) { return pinY(index, outputs.length); }
+
+    Point worldPoint(int x, int y) {
+        Point point = new Point(x, y);
+        transform().transform(point, point);
+        return point;
+    }
+
+    Point inputPoint(int index) { return worldPoint(0, inputY(index)); }
+    Point outputPoint(int index) { return worldPoint(width, outputY(index)); }
 }

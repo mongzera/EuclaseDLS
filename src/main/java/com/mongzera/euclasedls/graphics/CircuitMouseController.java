@@ -21,6 +21,8 @@ public class CircuitMouseController extends MouseAdapter {
     private final CircuitSelection selection = new CircuitSelection();
     private final CircuitClipboard clipboard = new CircuitClipboard();
 
+    CircuitWire selectedWire;
+    boolean snap;
     private CircuitGate wireSource;
     private int wireOutput;
 
@@ -72,11 +74,12 @@ public class CircuitMouseController extends MouseAdapter {
 
         if (panning) return;
 
+        selectedWire = null;
         mouse = viewport.toWorld(e.getPoint());
 
         if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
             for (CircuitGate gate : doc.gates().reversed()) {
-                if (gate.terminal() != null && gate.labelBounds().contains(mouse)) {
+                if (gate.label() != null && gate.labelBounds().contains(mouse)) {
                     selection.endGesture();
                     selection.selectOnly(gate);
                     wireSource = null;
@@ -88,12 +91,14 @@ public class CircuitMouseController extends MouseAdapter {
         }
 
         if (handlePinPress(e)) {
+            canvas.recordEdit();
             canvas.repaint();
             return;
         }
 
         if (SwingUtilities.isLeftMouseButton(e)) {
             handleComponentPress(e);
+            if (!selection.isInteracting()) canvas.recordEdit();
         }
 
         canvas.repaint();
@@ -112,6 +117,7 @@ public class CircuitMouseController extends MouseAdapter {
         if (selection.isDragging()) {
 
             selection.dragTo(mouse);
+            snapGroup();
         } else if (selection.isMarqueeSelecting()) {
 
             selection.updateMarquee(
@@ -156,6 +162,7 @@ public class CircuitMouseController extends MouseAdapter {
                 updateSelectionStatus();
             }
 
+            if (selection.isDragging()) canvas.recordEdit();
             selection.endGesture();
         }
 
@@ -207,7 +214,9 @@ public class CircuitMouseController extends MouseAdapter {
         endPan();
         selection.endGesture();
 
-        List<CircuitGate> pasted = clipboard.paste(doc, mouse);
+        selectedWire = null;
+        List<CircuitGate> pasted = clipboard.paste(doc, snapped(mouse));
+        canvas.recordEdit();
 
         wireSource = null;
 
@@ -357,13 +366,7 @@ public class CircuitMouseController extends MouseAdapter {
             if (!ctrl && !shift &&
                     gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
 
-                Rectangle switchBounds = new Rectangle(
-                        gate.x + 15,
-                        gate.y + 15,
-                        50,
-                        46
-                );
-
+                Rectangle switchBounds = gate.worldBounds(new Rectangle(15, 15, 50, 46));
                 if (switchBounds.contains(mouse)) {
 
                     gate.outputs[0].toggle();
@@ -399,6 +402,21 @@ public class CircuitMouseController extends MouseAdapter {
 
             updateSelectionStatus();
 
+            return;
+        }
+
+        for (CircuitWire wire : doc.wires().reversed()) {
+            if (!wire.hit(mouse, 6 / viewport.getZoom(), gates)) continue;
+            selection.clear();
+            if (shift) {
+                wireSource = wire.source;
+                wireOutput = wire.output;
+                status.accept("Branch selected. Click an input to connect.");
+            } else {
+                selectedWire = wire;
+                wireSource = null;
+                status.accept("Wire selected. Delete removes this branch; Shift-click starts another.");
+            }
             return;
         }
 
@@ -450,6 +468,15 @@ public class CircuitMouseController extends MouseAdapter {
     }
 
     void addGate(CircuitGate.Kind kind, CircuitDefinition custom) {
+        place(kind, custom, null);
+    }
+
+    void addNote(String text) {
+        place(CircuitGate.Kind.NOTE, null, text);
+    }
+
+    private void place(CircuitGate.Kind kind, CircuitDefinition custom, String note) {
+        canvas.finishRename(true);
         Rectangle visible = canvas.getVisibleRect();
 
         Point center = viewport.toWorld(new Point(
@@ -465,8 +492,12 @@ public class CircuitMouseController extends MouseAdapter {
                 center.y
         );
 
-        gate.x = center.x - gate.width / 2 + offset;
-        gate.y = center.y - gate.height / 2 + offset;
+        if (note != null) gate.setLabel(note);
+        Point location = snapped(new Point(center.x - gate.width / 2 + offset, center.y - gate.height / 2 + offset));
+        gate.x = location.x;
+        gate.y = location.y;
+        selectedWire = null;
+        canvas.recordEdit();
 
         selection.endGesture();
         selection.selectOnly(gate);
@@ -480,6 +511,13 @@ public class CircuitMouseController extends MouseAdapter {
     }
 
     public void deleteSelection() {
+        if (selectedWire != null) {
+            doc.disconnect(selectedWire.target, selectedWire.input);
+            selectedWire = null;
+            canvas.recordEdit();
+            status.accept("Wire deleted.");
+            return;
+        }
 
         if (selection.isEmpty()) return;
 
@@ -498,6 +536,7 @@ public class CircuitMouseController extends MouseAdapter {
         }
 
         selection.clear();
+        canvas.recordEdit();
 
         status.accept(
                 count + (count == 1
@@ -509,6 +548,7 @@ public class CircuitMouseController extends MouseAdapter {
     }
 
     public void selectAll() {
+        selectedWire = null;
 
         selection.endGesture();
         selection.selectAll(doc.gates());
@@ -519,6 +559,7 @@ public class CircuitMouseController extends MouseAdapter {
     }
 
     public void cancelWire() {
+        selectedWire = null;
 
         wireSource = null;
 
@@ -529,7 +570,73 @@ public class CircuitMouseController extends MouseAdapter {
         canvas.repaint();
     }
 
+    void clearInteraction() {
+        endPan();
+        selection.clear();
+        selectedWire = null;
+        wireSource = null;
+    }
+
+    private Point snapped(Point p) {
+        if (!snap) return p;
+        return new Point((int) Math.round(p.x / 20.0) * 20, (int) Math.round(p.y / 20.0) * 20);
+    }
+
+    private void snapGroup() {
+        if (!snap || selection.isEmpty()) return;
+        var first = selection.getSelected().iterator().next();
+        Point p = snapped(new Point(first.x, first.y));
+        int dx = p.x - first.x, dy = p.y - first.y;
+        for (CircuitGate gate : selection.getSelected()) {
+            gate.x += dx;
+            gate.y += dy;
+        }
+    }
+
+    void duplicate() {
+        if (selection.isEmpty()) return;
+        var copy = new CircuitClipboard();
+        copy.copy(doc, selection.getSelected());
+        int x = selection.getSelected().stream().mapToInt(g -> g.x).min().orElseThrow();
+        int y = selection.getSelected().stream().mapToInt(g -> g.y).min().orElseThrow();
+        clearInteraction();
+        selection.selectAll(copy.paste(doc, snapped(new Point(x + 40, y + 40))));
+        canvas.recordEdit();
+    }
+
+    void rotate() {
+        for (CircuitGate gate : selection.getSelected()) gate.turns = (gate.turns + 1) % 4;
+        canvas.recordEdit();
+    }
+
+    void align(boolean left) {
+        if (selection.size() < 2) return;
+        Rectangle anchor = selection.getSelected().iterator().next().bounds();
+        for (CircuitGate gate : selection.getSelected()) {
+            if (left) gate.x += anchor.x - gate.bounds().x;
+            else gate.y += anchor.y - gate.bounds().y;
+        }
+        canvas.recordEdit();
+    }
+
+    void fit() {
+        if (doc.gates().isEmpty()) {
+            resetView();
+            return;
+        }
+        Rectangle area = doc.gates().getFirst().bounds();
+        for (CircuitGate gate : doc.gates()) {
+            area.add(gate.bounds());
+            if (gate.label() != null) area.add(gate.labelBounds());
+        }
+        Point cursor = viewport.toScreen(mouse);
+        viewport.fit(area);
+        mouse = viewport.toWorld(cursor);
+        status.accept("Circuit fitted to canvas.");
+    }
+
     public void reset(boolean sample) {
+        selectedWire = null;
 
         endPan();
 

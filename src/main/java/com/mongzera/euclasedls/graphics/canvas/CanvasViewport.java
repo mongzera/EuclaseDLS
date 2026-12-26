@@ -6,7 +6,7 @@ import java.awt.Point;
 
 /** The panel stays window-sized. Offsets are in screen pixels at every zoom. */
 public class CanvasViewport {
-    private static final double MIN_ZOOM = 0.25;
+    private static final double MIN_ZOOM = 0.0000001;
     private static final double MAX_ZOOM = 4.0;
     private static final double ZOOM_FACTOR = 1.1;
 
@@ -55,7 +55,7 @@ public class CanvasViewport {
     }
 
     public Point zoomAt(Point anchor, double wheelRotation) {
-        double next = Math.clamp(zoom * Math.pow(ZOOM_FACTOR, -wheelRotation), MIN_ZOOM, MAX_ZOOM);
+        double next = Math.clamp(zoom * Math.pow(ZOOM_FACTOR, -wheelRotation), Math.min(zoom, 0.25), MAX_ZOOM);
         // Preserve the exact world position beneath the cursor across zoom steps.
         double ratio = next / zoom;
         offsetX = anchor.x - (anchor.x - offsetX) * ratio;
@@ -90,6 +90,13 @@ public class CanvasViewport {
         offsetY = view.offsetY();
         setZoom(view.zoom());
         canvas.repaint();
+    }
+
+    public void fit(java.awt.Rectangle area) {
+        double scale = Math.clamp(Math.min(canvas.getWidth() / (area.width + 100.0),
+                canvas.getHeight() / (area.height + 100.0)), MIN_ZOOM, MAX_ZOOM);
+        restore(new View(canvas.getWidth() / 2.0 - area.getCenterX() * scale,
+                canvas.getHeight() / 2.0 - area.getCenterY() * scale, scale));
     }
 
     public void reset() {

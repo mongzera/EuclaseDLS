@@ -19,7 +19,7 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
             .setPrettyPrinting().create();
 
     record Placement(CircuitGate.Kind kind, Integer x, Integer y, String name,
-                     CircuitDefinition custom, List<Byte> inputs, Byte switchState) {}
+                     CircuitDefinition custom, List<Byte> inputs, Byte switchState, int turns) {}
 
     record Wire(Integer source, Integer output, Integer target, Integer input) {}
 
@@ -43,10 +43,10 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
                 inputs.add(doc.connected(gate, i) ? (byte) 0 : gate.inputs[i].getState());
             }
             gates.add(new Placement(gate.kind, gate.x, gate.y,
-                    gate.terminal() == null ? null : gate.terminal().getName(),
+                    gate.label(),
                     gate.definition instanceof CircuitDefinition custom ? custom : null,
                     List.copyOf(inputs), gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE
-                            ? gate.outputs[0].getState() : null));
+                            ? gate.outputs[0].getState() : null, gate.turns));
         }
         for (CircuitWire wire : doc.wires()) {
             wires.add(new Wire(index.get(wire.source), wire.output, index.get(wire.target), wire.input));
@@ -67,9 +67,10 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
                 throw new IllegalArgumentException("Invalid placement");
             }
             CircuitGate gate = doc.add(part.kind, part.custom, part.x, part.y);
-            if (gate.terminal() != null) {
+            gate.turns = Math.floorMod(part.turns, 4);
+            if (gate.label() != null) {
                 if (part.name == null || part.name.isBlank()) throw new IllegalArgumentException("Missing terminal name");
-                gate.terminal().setName(part.name);
+                gate.setLabel(part.name);
             }
             if (part.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
                 gate.outputs[0].setState(binary(part.switchState));

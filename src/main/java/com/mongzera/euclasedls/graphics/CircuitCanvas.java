@@ -5,6 +5,7 @@ import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayDeque;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -37,6 +38,7 @@ public class CircuitCanvas extends JPanel {
                 status
         );
 
+        restartHistory();
         addMouseListener(controller);
         addMouseMotionListener(controller);
         addMouseWheelListener(controller);
@@ -86,8 +88,8 @@ public class CircuitCanvas extends JPanel {
     public String getToolTipText(java.awt.event.MouseEvent event) {
         Point point = viewport.toWorld(event.getPoint());
         for (CircuitGate gate : doc.gates()) {
-            if (gate.terminal() != null && gate.labelBounds().contains(point)) {
-                return "Double-click or press F2 on a selected terminal to rename";
+            if (gate.label() != null && gate.labelBounds().contains(point)) {
+                return "Double-click or press F2 to edit text";
             }
         }
         return null;
@@ -97,9 +99,9 @@ public class CircuitCanvas extends JPanel {
     private CircuitGate editing;
 
     void rename(CircuitGate gate) {
-        if (gate.terminal() == null || nameField != null) return;
+        if (gate.label() == null || nameField != null) return;
         editing = gate;
-        JTextField field = new JTextField(gate.terminal().getName());
+        JTextField field = new JTextField(gate.label());
         nameField = field;
         Rectangle label = gate.labelBounds();
         Point center = viewport.toScreen(new Point(label.x + label.width / 2, label.y + label.height / 2));
@@ -125,8 +127,9 @@ public class CircuitCanvas extends JPanel {
         JTextField field = nameField;
         nameField = null;
         String name = field.getText().strip();
-        if (commit && !name.isBlank()) editing.terminal().setName(name);
+        if (commit && !name.isBlank()) editing.setLabel(name);
         editing = null;
+        recordEdit();
         boolean focused = field.isFocusOwner();
         remove(field);
         if (focused) requestFocusInWindow();
@@ -147,6 +150,7 @@ public class CircuitCanvas extends JPanel {
 
     void reset(boolean sample) {
         controller.reset(sample);
+        restartHistory();
     }
 
     CircuitProject snapshot() {
@@ -159,6 +163,40 @@ public class CircuitCanvas extends JPanel {
         controller.reset(false);
         doc.replaceWith(loaded);
         viewport.restore(project.view());
+        restartHistory();
+        repaint();
+    }
+
+    private final ArrayDeque<CircuitProject> undo = new ArrayDeque<>();
+    private final ArrayDeque<CircuitProject> redo = new ArrayDeque<>();
+    private CircuitProject current;
+
+    private void restartHistory() {
+        undo.clear();
+        redo.clear();
+        current = CircuitProject.capture(doc, viewport.snapshot());
+    }
+
+    void recordEdit() {
+        CircuitProject next = CircuitProject.capture(doc, viewport.snapshot());
+        if (current.gates().equals(next.gates()) && current.wires().equals(next.wires())) return;
+        undo.push(current);
+        if (undo.size() > 100) undo.removeLast();
+        current = next;
+        redo.clear();
+        repaint();
+    }
+
+    void history(boolean backwards) {
+        finishRename(true);
+        var from = backwards ? undo : redo;
+        var to = backwards ? redo : undo;
+        if (from.isEmpty()) return;
+        CircuitDocument restored = from.peek().rebuild();
+        to.push(current);
+        current = from.pop();
+        controller.clearInteraction();
+        doc.replaceWith(restored);
         repaint();
     }
 
@@ -173,6 +211,63 @@ public class CircuitCanvas extends JPanel {
     // --------------------------------------------------
     // Keyboard bindings
     // --------------------------------------------------
+
+    void addEditorMenus(JMenuBar bar) {
+        JMenu edit = bar.add(new JMenu("Edit"));
+        command(edit, "Undo", "ctrl Z", () -> history(true));
+        command(edit, "Redo", "ctrl Y", () -> history(false));
+        bind("ctrl shift Z", "redo", () -> history(false));
+        edit.addSeparator();
+        command(edit, "Duplicate", "ctrl D", controller::duplicate);
+        command(edit, "Rotate clockwise", "ctrl R", controller::rotate);
+        command(edit, "Align left edges", "ctrl shift LEFT", () -> controller.align(true));
+        command(edit, "Align top edges", "ctrl shift UP", () -> controller.align(false));
+        command(edit, "Add note", "ctrl shift T", () -> {
+            String text = JOptionPane.showInputDialog(this, "Note text", "Add note", JOptionPane.PLAIN_MESSAGE);
+            if (text != null && !text.isBlank()) controller.addNote(text.strip());
+        });
+        JCheckBoxMenuItem snap = new JCheckBoxMenuItem("Snap to grid");
+        snap.setAccelerator(KeyStroke.getKeyStroke("ctrl G"));
+        snap.addActionListener(e -> controller.snap = snap.isSelected());
+        edit.add(snap);
+
+        JMenu view = bar.add(new JMenu("View"));
+        command(view, "Zoom to fit", "ctrl 0", controller::fit);
+        view.add("Reset view (Home)").addActionListener(event -> controller.resetView());
+        JMenu help = bar.add(new JMenu("Help"));
+        command(help, "Keyboard shortcuts", "F1", () -> JOptionPane.showMessageDialog(this, """
+                Ctrl+N / O / S     New / Open / Save
+                Ctrl+Shift+S       Save as
+                Ctrl+W             Close project
+                Ctrl+Z / Y         Undo / Redo
+                Ctrl+A / C / V     Select all / Copy / Paste
+                Ctrl+D / R         Duplicate / Rotate clockwise
+                Ctrl+Shift+Left    Align left edges
+                Ctrl+Shift+Up      Align top edges
+                Ctrl+G             Toggle grid snapping
+                Ctrl+Shift+T       Add note
+                F2 or double-click Edit terminal label or note
+                Delete             Remove selection or wire branch
+                Esc                Cancel connection or rename
+                Ctrl+0 / Home      Fit circuit / Reset view
+
+                Middle drag        Pan
+                Wheel              Zoom at pointer
+                Ctrl / Shift click Toggle / Extend selection
+                Click wire         Select branch
+                Shift-click wire   Start a branch, then click an input
+                Right-click input  Disconnect
+                """, "Editor shortcuts", JOptionPane.PLAIN_MESSAGE));
+    }
+
+    private void command(JMenu menu, String title, String key, Runnable action) {
+        JMenuItem item = menu.add(title);
+        item.setAccelerator(KeyStroke.getKeyStroke(key));
+        item.addActionListener(e -> {
+            finishRename(true);
+            action.run();
+        });
+    }
 
     private void bind(
             String key,
@@ -250,6 +345,7 @@ public class CircuitCanvas extends JPanel {
 
     private void drawGrid(Graphics2D g) {
 
+        if (getZoom() < 0.25) return;
         Rectangle clip = g.getClipBounds();
         if (clip == null) {
             clip = new Rectangle(viewport.toWorld(new Point()),
@@ -268,16 +364,18 @@ public class CircuitCanvas extends JPanel {
 
     private void drawWires(Graphics2D g) {
 
+        var junctions = new java.util.HashSet<com.mongzera.euclasedls.sim.nodes.Node>();
         for (CircuitWire wire : doc.wires()) {
-
-            CircuitPainter.wire(
-                    g,
-                    wire.source.outputPoint(wire.output),
-                    wire.target.inputPoint(wire.input),
-                    CircuitPainter.signal(
-                            wire.source.outputs[wire.output].getState()
-                    )
-            );
+            var points = wire.route(doc.gates());
+            var path = new java.awt.geom.Path2D.Double();
+            path.moveTo(points.getFirst().x, points.getFirst().y);
+            for (Point point : points) path.lineTo(point.x, point.y);
+            boolean selected = controller.selectedWire == wire;
+            g.setColor(selected ? CircuitPainter.ACCENT : CircuitPainter.signal(wire.source.outputs[wire.output].getState()));
+            g.setStroke(new BasicStroke(selected ? 5f : 2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(path);
+            Point dot = wire.junction();
+            if (!junctions.add(wire.source.outputs[wire.output])) g.fillOval(dot.x - 5, dot.y - 5, 10, 10);
         }
 
         CircuitGate source = controller.getWireSource();

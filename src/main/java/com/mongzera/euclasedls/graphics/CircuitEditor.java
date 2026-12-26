@@ -55,6 +55,7 @@ public final class CircuitEditor {
         ProjectMenu projects = new ProjectMenu(frame, canvas, status);
         JMenuBar menuBar = new JMenuBar();
         menuBar.add(projects);
+        canvas.addEditorMenus(menuBar);
         frame.setJMenuBar(menuBar);
         GatePalette palette = createPalette(canvas);
         JPanel toolbar = createToolbar(canvas, projects, palette, document, status);
@@ -150,6 +151,7 @@ public final class CircuitEditor {
                     palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
                 }
                 labels.forEach((terminal, field) -> terminal.setName(field.getText().strip()));
+                canvas.recordEdit();
                 status.setText(definition.name() + (save.isSelected() ? " saved and added to the palette." : " added to the palette for this session."));
                 canvas.repaint();
             } catch (IOException error) {
@@ -331,7 +333,7 @@ public final class CircuitEditor {
         zoom.putClientProperty("JButton.buttonType", "toolBarButton");
         zoom.setToolTipText("Reset view (Home)");
         canvas.addPropertyChangeListener("zoom", event ->
-                zoom.setText(Math.round(canvas.getZoom() * 100) + "%"));
+                zoom.setText(canvas.getZoom() < 0.01 ? "<1%" : Math.round(canvas.getZoom() * 100) + "%"));
         signals.add(zoom);
         bar.add(signals, BorderLayout.EAST);
         return bar;

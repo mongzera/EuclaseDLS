@@ -60,12 +60,20 @@ final class CircuitPainter {
         Graphics2D d = (Graphics2D) g.create();
 
         try {
-            d.translate(gate.x, gate.y);
+            d.transform(gate.transform());
 
             if (selected) {
                 drawSelection(d, gate);
             }
 
+            if (gate.kind == CircuitGate.Kind.NOTE) {
+                d.setColor(new Color(74, 62, 37));
+                d.fillRoundRect(0, 0, gate.width, gate.height, 8, 8);
+                d.setColor(new Color(255, 218, 137));
+                d.setFont(CircuitGate.LABEL);
+                d.drawString(gate.label(), 12, 21);
+                return;
+            }
             if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
                 drawInput(d, gate);
                 return;
@@ -174,16 +182,14 @@ final class CircuitPainter {
         g.setStroke(new BasicStroke(2f));
 
         for (int i = 0; i < gate.inputs.length; i++) {
-            Point p = gate.inputPoint(i);
-
-            int y = p.y - gate.y;
+            int y = gate.inputY(i);
 
             g.setColor(signal(gate.inputs[i].getState()));
             g.drawLine(0, y, 35, y);
         }
 
         for (int i = 0; i < gate.outputs.length; i++) {
-            int y = gate.outputPoint(i).y - gate.y;
+            int y = gate.outputY(i);
             g.setColor(signal(gate.outputs[i].getState()));
             g.drawLine(gate.width - 28, y, gate.width, y);
         }
@@ -200,11 +206,11 @@ final class CircuitPainter {
         g.setColor(TEXT);
         g.drawString(circuit.name(), (gate.width - fm.stringWidth(circuit.name())) / 2, 20);
         for (int i = 0; i < gate.inputs.length; i++) {
-            g.drawString(circuit.inputs().get(i), 23, gate.inputPoint(i).y - gate.y + 5);
+            g.drawString(circuit.inputs().get(i), 23, gate.inputY(i) + 5);
         }
         for (int i = 0; i < gate.outputs.length; i++) {
             String name = circuit.outputs().get(i);
-            g.drawString(name, gate.width - 23 - fm.stringWidth(name), gate.outputPoint(i).y - gate.y + 5);
+            g.drawString(name, gate.width - 23 - fm.stringWidth(name), gate.outputY(i) + 5);
         }
     }
 
@@ -215,8 +221,7 @@ final class CircuitPainter {
 
         for (int i = 0; i < gate.inputs.length; i++) {
 
-            Point p = gate.inputPoint(i);
-            int y = p.y - gate.y;
+            int y = gate.inputY(i);
 
             boolean connected = doc.connected(gate, i);
             byte state = gate.inputs[i].getState();
@@ -238,7 +243,7 @@ final class CircuitPainter {
         }
 
         for (int i = 0; i < gate.outputs.length; i++) {
-            pin(g, gate.width, gate.outputPoint(i).y - gate.y, gate.outputs[i].getState(), false);
+            pin(g, gate.width, gate.outputY(i), gate.outputs[i].getState(), false);
         }
     }
 

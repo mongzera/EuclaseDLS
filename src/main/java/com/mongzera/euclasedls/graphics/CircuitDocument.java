@@ -121,6 +121,7 @@ final class CircuitDocument {
         Map<CircuitGate, String> ids = new IdentityHashMap<>();
         Map<CircuitGate, Integer> pins = new IdentityHashMap<>();
         for (CircuitGate gate : gates) {
+            if (gate.kind == CircuitGate.Kind.NOTE) continue;
             if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
                 pins.put(gate, inputs.size());
                 inputs.add(labelFor.apply((TerminalNode) gate.outputs[0]));
