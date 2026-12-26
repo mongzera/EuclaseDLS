@@ -1,9 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
-import com.mongzera.euclasedls.sim.gates.AndGate;
-import com.mongzera.euclasedls.sim.gates.Gate;
-import com.mongzera.euclasedls.sim.gates.OrGate;
-import com.mongzera.euclasedls.sim.gates.XorGate;
+import com.mongzera.euclasedls.sim.gates.*;
 import com.mongzera.euclasedls.sim.nodes.InputNode;
 import com.mongzera.euclasedls.sim.nodes.Node;
 import com.mongzera.euclasedls.sim.nodes.TerminalNode;
@@ -13,7 +10,7 @@ import java.awt.Rectangle;
 
 /** Visual placement and references to the real simulation nodes. */
 final class CircuitGate {
-    enum Kind {TERMINAL_NODE, AND, OR, XOR }
+    enum Kind {TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT }
     static final int WIDTH = 110, HEIGHT = 76;
     final Kind kind;
     final Node[] inputs;
@@ -49,6 +46,10 @@ final class CircuitGate {
                         y
                 );
             }
+            case NOT: {
+                NotGate gate = new NotGate();
+                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
+            }
             case AND: {
                 AndGate gate = new AndGate();
                 return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
@@ -61,11 +62,38 @@ final class CircuitGate {
                 XorGate gate = new XorGate();
                 return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
             }
+            case NAND: {
+                NandGate gate = new NandGate();
+                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
+            }
+            case NOR: {
+                NorGate gate = new NorGate();
+                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
+            }
+            case XNOR: {
+                XnorGate gate = new XnorGate();
+                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
+            }
         }
         return null;
     }
 
     Rectangle bounds() { return new Rectangle(x, y, WIDTH, HEIGHT); }
-    Point inputPoint(int index) { return new Point(x, y + 23 + index * 30); }
+    Point inputPoint(int index) {
+        if (index < 0 || index >= inputs.length) {
+            throw new IndexOutOfBoundsException(index);
+        }
+
+        if (inputs.length == 1) {
+            return new Point(x, y + HEIGHT / 2);
+        }
+
+        int spacing = (HEIGHT - 16) / inputs.length;
+
+        return new Point(
+                x,
+                y + 8 + spacing / 2 + index * spacing
+        );
+    }
     Point outputPoint() { return new Point(x + WIDTH, y + HEIGHT / 2); }
 }

@@ -19,35 +19,44 @@ public class NodeLink implements NodeStateChangeListener {
         return nodes;
     }
 
-    public void addNode(Node node){
-        if(nodes.contains(node)) return;
+    public void addNode(Node node) {
+        if (nodes.contains(node)) return;
 
         nodes.add(node);
         node.addNodeStateListener(this);
+
+        resolve();
     }
 
-    public void removeNode(Node node){
+    public void removeNode(Node node) {
+        if (!nodes.remove(node)) return;
+
         node.removeNodeStateListener(this);
-        nodes.remove(node);
+
+        resolve();
     }
 
     @Override
     public void onStateChange(NodeType type, byte state) {
         if (type != NodeType.EMITTER) return;
 
-        byte resolvedState = state;
+        resolve();
+    }
 
-        if (state == State.OFF) {
-            for (Node node : nodes) {
-                if (node.getType() == NodeType.EMITTER &&
-                        node.getState() == State.ON) {
+    private void resolve() {
+        byte resolvedState = State.OFF;
 
-                    resolvedState = State.ON;
-                    break;
-                }
+        // Resolve the signal using emitters only
+        for (Node node : nodes) {
+            if (node.getType() == NodeType.EMITTER &&
+                    node.getState() == State.ON) {
+
+                resolvedState = State.ON;
+                break;
             }
         }
 
+        // Propagate to all receivers
         for (Node node : nodes) {
             if (node.getType() == NodeType.RECEIVER) {
                 node.setState(resolvedState);

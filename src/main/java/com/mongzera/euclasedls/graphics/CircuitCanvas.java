@@ -133,7 +133,7 @@ final class CircuitCanvas extends JPanel {
                 );
 
                 if (switchBounds.contains(mouse)) {
-                    ((TerminalNode) gate.output).toggle();
+                     gate.output.toggle();
 
                     status.accept("Input toggled.");
                     repaint();

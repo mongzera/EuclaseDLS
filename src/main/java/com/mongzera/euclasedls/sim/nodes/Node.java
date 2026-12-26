@@ -12,8 +12,15 @@ public abstract class Node {
     }
 
     public void toggle(){
-        if(this.state == State.ON) setState(State.OFF);
-        else setState(State.ON);
+        this.setState(State.toggle(state));
+    }
+
+    public void setStateOn(){
+        this.setState(State.ON);
+    }
+
+    public void setStateOff(){
+        this.setState(State.OFF);
     }
 
     public void setState(byte state){
