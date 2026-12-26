@@ -89,43 +89,11 @@ final class CircuitSelection {
         return dragStart != null;
     }
 
-    public void dragTo(
-            Point mouse,
-            int worldWidth,
-            int worldHeight
-    ) {
+    public void dragTo(Point mouse) {
         if (!isDragging()) return;
 
         int dx = mouse.x - dragStart.x;
         int dy = mouse.y - dragStart.y;
-
-        int minDx = Integer.MIN_VALUE;
-        int minDy = Integer.MIN_VALUE;
-
-        int maxDx = Integer.MAX_VALUE;
-        int maxDy = Integer.MAX_VALUE;
-
-        // Calculate movement limits for the entire group
-        for (var entry : dragOrigins.entrySet()) {
-            CircuitGate gate = entry.getKey();
-            Point origin = entry.getValue();
-
-            minDx = Math.max(minDx, 30 - origin.x);
-            minDy = Math.max(minDy, 15 - origin.y);
-
-            maxDx = Math.min(
-                    maxDx,
-                    worldWidth - gate.width - 20 - origin.x
-            );
-
-            maxDy = Math.min(
-                    maxDy,
-                    worldHeight - gate.height - 14 - origin.y
-            );
-        }
-
-        dx = Math.max(minDx, Math.min(maxDx, dx));
-        dy = Math.max(minDy, Math.min(maxDy, dy));
 
         for (Map.Entry<CircuitGate, Point> entry
                 : dragOrigins.entrySet()) {

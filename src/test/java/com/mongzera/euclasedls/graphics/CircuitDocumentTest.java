@@ -78,7 +78,7 @@ class CircuitDocumentTest {
         }
         CircuitClipboard clipboard = new CircuitClipboard();
         clipboard.copy(doc, List.of(adder, carry, sum));
-        var copy = clipboard.paste(doc, new Point(100, 500), 1600, 1000);
+        var copy = clipboard.paste(doc, new Point(100, 500));
         copy.get(0).inputs[0].toggle();
         assertEquals(1, copy.get(2).inputs[0].getState());
         doc.disconnect(copy.get(2), 0);
@@ -153,7 +153,7 @@ class CircuitDocumentTest {
             assertEquals(List.of("Sum"), definition.outputs());
             CircuitClipboard clipboard = new CircuitClipboard();
             clipboard.copy(doc, doc.gates());
-            var copy = clipboard.paste(doc, new Point(100, 250), 800, 500);
+            var copy = clipboard.paste(doc, new Point(100, 250));
             assertEquals("Sum", copy.get(1).terminal().getName());
         });
     }

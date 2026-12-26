@@ -137,4 +137,32 @@ class CircuitDefinitionTest {
             assertThrows(IllegalArgumentException.class, definition::instantiate);
         }
     }
+
+    @Test
+    void exportedAddersUseGroupedInputsAndNumberedOutputs() throws IOException {
+        for (int width : new int[]{4, 8}) {
+            CircuitDefinition definition = CircuitJson.load(
+                    Path.of("examples", "components", width + "-bit Adder.json"));
+            List<String> inputs = new ArrayList<>();
+            List<String> outputs = new ArrayList<>();
+            for (int i = 0; i < width; i++) inputs.add("A" + i);
+            for (int i = 0; i < width; i++) inputs.add("B" + i);
+            for (int i = 0; i < width; i++) outputs.add("Bit " + i);
+            inputs.add("Cin");
+            outputs.add("Cout");
+            assertEquals(inputs, definition.inputs());
+            assertEquals(outputs, definition.outputs());
+
+            Circuit adder = definition.instantiate();
+            int limit = 1 << width;
+            for (int a = 0; a < limit; a++) {
+                for (int b = 0; b < limit; b++) {
+                    for (int carry = 0; carry <= 1; carry++) {
+                        int bits = a | (b << width) | (carry << (2 * width));
+                        assertEquals(a + b + carry, evaluate(adder, bits), a + " + " + b + " + " + carry);
+                    }
+                }
+            }
+        }
+    }
 }

@@ -1,201 +1,75 @@
 package com.mongzera.euclasedls.graphics.canvas;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.JPanel;
+import java.awt.Graphics2D;
+import java.awt.Point;
 
+/** The panel stays window-sized. Offsets are in screen pixels at every zoom. */
 public class CanvasViewport {
-
     private static final double MIN_ZOOM = 0.25;
     private static final double MAX_ZOOM = 4.0;
     private static final double ZOOM_FACTOR = 1.1;
 
     private final JPanel canvas;
-
-    private final int worldWidth;
-    private final int worldHeight;
-
+    private double offsetX, offsetY;
     private double zoom = 1.0;
 
-    public CanvasViewport(
-            JPanel canvas,
-            int worldWidth,
-            int worldHeight
-    ) {
+    public CanvasViewport(JPanel canvas) {
         this.canvas = canvas;
-        this.worldWidth = worldWidth;
-        this.worldHeight = worldHeight;
-
-        updateSize();
     }
 
-    public double getZoom() {
-        return zoom;
+    /** @deprecated The camera no longer needs world dimensions. */
+    @Deprecated
+    public CanvasViewport(JPanel canvas, int worldWidth, int worldHeight) {
+        this(canvas);
     }
 
-    public int getWorldWidth() {
-        return worldWidth;
-    }
+    /** @deprecated There is no fixed world width. */
+    @Deprecated
+    public int getWorldWidth() { return Integer.MAX_VALUE; }
 
-    public int getWorldHeight() {
-        return worldHeight;
-    }
+    /** @deprecated There is no fixed world height. */
+    @Deprecated
+    public int getWorldHeight() { return Integer.MAX_VALUE; }
 
-    // Coordinate transformations
+    public double getZoom() { return zoom; }
 
     public Point toWorld(Point point) {
-        return new Point(
-                (int) Math.round(point.x / zoom),
-                (int) Math.round(point.y / zoom)
-        );
+        return new Point((int) Math.round((point.x - offsetX) / zoom),
+                         (int) Math.round((point.y - offsetY) / zoom));
     }
 
     public Point toScreen(Point point) {
-        return new Point(
-                (int) Math.round(point.x * zoom),
-                (int) Math.round(point.y * zoom)
-        );
+        return new Point((int) Math.round(point.x * zoom + offsetX),
+                         (int) Math.round(point.y * zoom + offsetY));
     }
 
     public void apply(Graphics2D g) {
+        g.translate(offsetX, offsetY);
         g.scale(zoom, zoom);
     }
 
-    // Zooming
-
     public Point zoomAt(Point anchor, double wheelRotation) {
-
-        double requested = zoom * Math.pow(
-                ZOOM_FACTOR,
-                -wheelRotation
-        );
-
-        double newZoom = Math.max(
-                MIN_ZOOM,
-                Math.min(MAX_ZOOM, requested)
-        );
-
-        if (newZoom == zoom) {
-            return toWorld(anchor);
-        }
-
-        JViewport viewport = getViewport();
-
-        double worldX = anchor.x / zoom;
-        double worldY = anchor.y / zoom;
-
-        Point cursor = new Point(anchor);
-
-        if (viewport != null) {
-            Point view = viewport.getViewPosition();
-            cursor.translate(-view.x, -view.y);
-        }
-
-        zoom = newZoom;
-
-        updateSize();
-
-        if (viewport != null) {
-
-            Point target = new Point(
-                    (int) Math.round(
-                            worldX * zoom - cursor.x
-                    ),
-                    (int) Math.round(
-                            worldY * zoom - cursor.y
-                    )
-            );
-
-            setViewPosition(viewport, target);
-
-            Point actual = viewport.getViewPosition();
-
-            anchor = new Point(
-                    actual.x + cursor.x,
-                    actual.y + cursor.y
-            );
-        }
-
+        double next = Math.clamp(zoom * Math.pow(ZOOM_FACTOR, -wheelRotation), MIN_ZOOM, MAX_ZOOM);
+        // Preserve the exact world position beneath the cursor across zoom steps.
+        double ratio = next / zoom;
+        offsetX = anchor.x - (anchor.x - offsetX) * ratio;
+        offsetY = anchor.y - (anchor.y - offsetY) * ratio;
+        zoom = next;
         canvas.repaint();
-
         return toWorld(anchor);
     }
 
-    // Panning
-
     public Point panBy(Point anchor, int dx, int dy) {
-
-        JViewport viewport = getViewport();
-
-        if (viewport == null) {
-            return toWorld(anchor);
-        }
-
-        Point cursor = SwingUtilities.convertPoint(
-                canvas, anchor, viewport
-        );
-
-        Point view = viewport.getViewPosition();
-
-        view.translate(-dx, -dy);
-
-        setViewPosition(viewport, view);
-
-        Point actual = viewport.getViewPosition();
-
+        offsetX += dx;
+        offsetY += dy;
         canvas.repaint();
-
-        return toWorld(new Point(
-                actual.x + cursor.x,
-                actual.y + cursor.y
-        ));
+        return toWorld(anchor);
     }
 
-    // Internal viewport management
-
-    private JViewport getViewport() {
-        return (JViewport) SwingUtilities.getAncestorOfClass(
-                JViewport.class,
-                canvas
-        );
-    }
-
-    private void updateSize() {
-
-        Dimension size = new Dimension(
-                (int) Math.ceil(worldWidth * zoom),
-                (int) Math.ceil(worldHeight * zoom)
-        );
-
-        canvas.setPreferredSize(size);
-
-        JViewport viewport = getViewport();
-
-        if (viewport != null) {
-
-            Dimension extent = viewport.getExtentSize();
-
-            viewport.setViewSize(new Dimension(
-                    Math.max(size.width, extent.width),
-                    Math.max(size.height, extent.height)
-            ));
-        }
-
-        canvas.revalidate();
-    }
-
-    private void setViewPosition(
-            JViewport viewport,
-            Point position
-    ) {
-        Dimension extent = viewport.getExtentSize();
-        Dimension size = viewport.getViewSize();
-
-        int maxX = Math.max(0, size.width - extent.width);
-        int maxY = Math.max(0, size.height - extent.height);
-
-        viewport.setViewPosition(new Point(
-                Math.max(0, Math.min(position.x, maxX)),
-                Math.max(0, Math.min(position.y, maxY))
-        ));
+    public void reset() {
+        offsetX = offsetY = 0;
+        zoom = 1.0;
+        canvas.repaint();
     }
 }

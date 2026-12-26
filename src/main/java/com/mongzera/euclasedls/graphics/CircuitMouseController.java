@@ -111,12 +111,7 @@ public class CircuitMouseController extends MouseAdapter {
 
         if (selection.isDragging()) {
 
-            selection.dragTo(
-                    mouse,
-                    viewport.getWorldWidth(),
-                    viewport.getWorldHeight()
-            );
-
+            selection.dragTo(mouse);
         } else if (selection.isMarqueeSelecting()) {
 
             selection.updateMarquee(
@@ -212,12 +207,7 @@ public class CircuitMouseController extends MouseAdapter {
         endPan();
         selection.endGesture();
 
-        List<CircuitGate> pasted = clipboard.paste(
-                doc,
-                mouse,
-                viewport.getWorldWidth(),
-                viewport.getWorldHeight()
-        );
+        List<CircuitGate> pasted = clipboard.paste(doc, mouse);
 
         wireSource = null;
 
@@ -423,19 +413,13 @@ public class CircuitMouseController extends MouseAdapter {
         updateSelectionStatus();
     }
 
-    private void moveGate(CircuitGate gate, int x, int y) {
-
-        gate.x = Math.max(30, Math.min(
-                x,
-                viewport.getWorldWidth()
-                        - gate.width - 20
-        ));
-
-        gate.y = Math.max(15, Math.min(
-                y,
-                viewport.getWorldHeight()
-                        - gate.height - 14
-        ));
+    void resetView() {
+        canvas.finishRename(true);
+        endPan();
+        selection.endGesture();
+        mouse = viewport.toScreen(mouse);
+        viewport.reset();
+        status.accept("View reset. Zoom: 100%");
     }
 
     private void updateSelectionStatus() {
@@ -481,11 +465,8 @@ public class CircuitMouseController extends MouseAdapter {
                 center.y
         );
 
-        moveGate(
-                gate,
-                center.x - gate.width / 2 + offset,
-                center.y - gate.height / 2 + offset
-        );
+        gate.x = center.x - gate.width / 2 + offset;
+        gate.y = center.y - gate.height / 2 + offset;
 
         selection.endGesture();
         selection.selectOnly(gate);
@@ -555,6 +536,7 @@ public class CircuitMouseController extends MouseAdapter {
         selection.clear();
         wireSource = null;
 
+        resetView();
         if (sample) {
             doc.sample();
         } else {

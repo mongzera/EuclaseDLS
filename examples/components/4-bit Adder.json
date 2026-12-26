@@ -1,0 +1,922 @@
+{
+  "version": 1,
+  "circuit": {
+    "name": "4-bit Adder",
+    "inputs": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "Cin"
+    ],
+    "outputs": [
+      "Bit 0",
+      "Bit 1",
+      "Bit 2",
+      "Bit 3",
+      "Cout"
+    ],
+    "components": [
+      {
+        "id": "stage0",
+        "type": "CIRCUIT",
+        "definition": {
+          "name": "Full Adder",
+          "inputs": [
+            "A",
+            "B",
+            "Cin"
+          ],
+          "outputs": [
+            "Sum",
+            "Cout"
+          ],
+          "components": [
+            {
+              "id": "first",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "second",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "combine",
+              "type": "OR"
+            }
+          ],
+          "connections": [
+            {
+              "source": "$input",
+              "output": 0,
+              "target": "first",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 1,
+              "target": "first",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 0,
+              "target": "second",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 2,
+              "target": "second",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 1,
+              "target": "combine",
+              "input": 0
+            },
+            {
+              "source": "second",
+              "output": 1,
+              "target": "combine",
+              "input": 1
+            },
+            {
+              "source": "second",
+              "output": 0,
+              "target": "$output",
+              "input": 0
+            },
+            {
+              "source": "combine",
+              "output": 0,
+              "target": "$output",
+              "input": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "stage1",
+        "type": "CIRCUIT",
+        "definition": {
+          "name": "Full Adder",
+          "inputs": [
+            "A",
+            "B",
+            "Cin"
+          ],
+          "outputs": [
+            "Sum",
+            "Cout"
+          ],
+          "components": [
+            {
+              "id": "first",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "second",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "combine",
+              "type": "OR"
+            }
+          ],
+          "connections": [
+            {
+              "source": "$input",
+              "output": 0,
+              "target": "first",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 1,
+              "target": "first",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 0,
+              "target": "second",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 2,
+              "target": "second",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 1,
+              "target": "combine",
+              "input": 0
+            },
+            {
+              "source": "second",
+              "output": 1,
+              "target": "combine",
+              "input": 1
+            },
+            {
+              "source": "second",
+              "output": 0,
+              "target": "$output",
+              "input": 0
+            },
+            {
+              "source": "combine",
+              "output": 0,
+              "target": "$output",
+              "input": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "stage2",
+        "type": "CIRCUIT",
+        "definition": {
+          "name": "Full Adder",
+          "inputs": [
+            "A",
+            "B",
+            "Cin"
+          ],
+          "outputs": [
+            "Sum",
+            "Cout"
+          ],
+          "components": [
+            {
+              "id": "first",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "second",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "combine",
+              "type": "OR"
+            }
+          ],
+          "connections": [
+            {
+              "source": "$input",
+              "output": 0,
+              "target": "first",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 1,
+              "target": "first",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 0,
+              "target": "second",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 2,
+              "target": "second",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 1,
+              "target": "combine",
+              "input": 0
+            },
+            {
+              "source": "second",
+              "output": 1,
+              "target": "combine",
+              "input": 1
+            },
+            {
+              "source": "second",
+              "output": 0,
+              "target": "$output",
+              "input": 0
+            },
+            {
+              "source": "combine",
+              "output": 0,
+              "target": "$output",
+              "input": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "stage3",
+        "type": "CIRCUIT",
+        "definition": {
+          "name": "Full Adder",
+          "inputs": [
+            "A",
+            "B",
+            "Cin"
+          ],
+          "outputs": [
+            "Sum",
+            "Cout"
+          ],
+          "components": [
+            {
+              "id": "first",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "second",
+              "type": "CIRCUIT",
+              "definition": {
+                "name": "Half Adder",
+                "inputs": [
+                  "A",
+                  "B"
+                ],
+                "outputs": [
+                  "Sum",
+                  "Carry"
+                ],
+                "components": [
+                  {
+                    "id": "sum",
+                    "type": "XOR"
+                  },
+                  {
+                    "id": "carry",
+                    "type": "AND"
+                  }
+                ],
+                "connections": [
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "sum",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "sum",
+                    "input": 1
+                  },
+                  {
+                    "source": "$input",
+                    "output": 0,
+                    "target": "carry",
+                    "input": 0
+                  },
+                  {
+                    "source": "$input",
+                    "output": 1,
+                    "target": "carry",
+                    "input": 1
+                  },
+                  {
+                    "source": "sum",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 0
+                  },
+                  {
+                    "source": "carry",
+                    "output": 0,
+                    "target": "$output",
+                    "input": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "combine",
+              "type": "OR"
+            }
+          ],
+          "connections": [
+            {
+              "source": "$input",
+              "output": 0,
+              "target": "first",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 1,
+              "target": "first",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 0,
+              "target": "second",
+              "input": 0
+            },
+            {
+              "source": "$input",
+              "output": 2,
+              "target": "second",
+              "input": 1
+            },
+            {
+              "source": "first",
+              "output": 1,
+              "target": "combine",
+              "input": 0
+            },
+            {
+              "source": "second",
+              "output": 1,
+              "target": "combine",
+              "input": 1
+            },
+            {
+              "source": "second",
+              "output": 0,
+              "target": "$output",
+              "input": 0
+            },
+            {
+              "source": "combine",
+              "output": 0,
+              "target": "$output",
+              "input": 1
+            }
+          ]
+        }
+      }
+    ],
+    "connections": [
+      {
+        "source": "$input",
+        "output": 0,
+        "target": "stage0",
+        "input": 0
+      },
+      {
+        "source": "$input",
+        "output": 4,
+        "target": "stage0",
+        "input": 1
+      },
+      {
+        "source": "stage0",
+        "output": 0,
+        "target": "$output",
+        "input": 0
+      },
+      {
+        "source": "$input",
+        "output": 8,
+        "target": "stage0",
+        "input": 2
+      },
+      {
+        "source": "$input",
+        "output": 1,
+        "target": "stage1",
+        "input": 0
+      },
+      {
+        "source": "$input",
+        "output": 5,
+        "target": "stage1",
+        "input": 1
+      },
+      {
+        "source": "stage1",
+        "output": 0,
+        "target": "$output",
+        "input": 1
+      },
+      {
+        "source": "stage0",
+        "output": 1,
+        "target": "stage1",
+        "input": 2
+      },
+      {
+        "source": "$input",
+        "output": 2,
+        "target": "stage2",
+        "input": 0
+      },
+      {
+        "source": "$input",
+        "output": 6,
+        "target": "stage2",
+        "input": 1
+      },
+      {
+        "source": "stage2",
+        "output": 0,
+        "target": "$output",
+        "input": 2
+      },
+      {
+        "source": "stage1",
+        "output": 1,
+        "target": "stage2",
+        "input": 2
+      },
+      {
+        "source": "$input",
+        "output": 3,
+        "target": "stage3",
+        "input": 0
+      },
+      {
+        "source": "$input",
+        "output": 7,
+        "target": "stage3",
+        "input": 1
+      },
+      {
+        "source": "stage3",
+        "output": 0,
+        "target": "$output",
+        "input": 3
+      },
+      {
+        "source": "stage2",
+        "output": 1,
+        "target": "stage3",
+        "input": 2
+      },
+      {
+        "source": "stage3",
+        "output": 1,
+        "target": "$output",
+        "input": 4
+      }
+    ]
+  }
+}

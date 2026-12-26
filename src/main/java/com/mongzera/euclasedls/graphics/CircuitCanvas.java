@@ -12,9 +12,6 @@ import java.util.function.Consumer;
 
 public class CircuitCanvas extends JPanel {
 
-    private static final int WORLD_WIDTH = 1600;
-    private static final int WORLD_HEIGHT = 1000;
-
     private final CircuitDocument doc;
 
     private final CanvasViewport viewport;
@@ -31,11 +28,7 @@ public class CircuitCanvas extends JPanel {
         setBackground(CircuitPainter.BACKGROUND);
         setFocusable(true);
 
-        viewport = new CanvasViewport(
-                this,
-                WORLD_WIDTH,
-                WORLD_HEIGHT
-        );
+        viewport = new CanvasViewport(this);
 
         controller = new CircuitMouseController(
                 this,
@@ -48,6 +41,7 @@ public class CircuitCanvas extends JPanel {
         addMouseMotionListener(controller);
         addMouseWheelListener(controller);
 
+        bind("HOME", "resetView", controller::resetView);
         bind("F2", "renameTerminal", () -> {
             var selected = controller.getSelection().getSelected();
             if (selected.size() == 1) rename(selected.iterator().next());
@@ -240,24 +234,17 @@ public class CircuitCanvas extends JPanel {
     private void drawGrid(Graphics2D g) {
 
         Rectangle clip = g.getClipBounds();
-
         if (clip == null) {
-            clip = new Rectangle(
-                    0, 0, WORLD_WIDTH, WORLD_HEIGHT
-            );
+            clip = new Rectangle(viewport.toWorld(new Point()),
+                    new Dimension((int) Math.ceil(getWidth() / getZoom()),
+                                  (int) Math.ceil(getHeight() / getZoom())));
         }
-
         g.setColor(CircuitPainter.GRID);
-
-        for (int x = clip.x / 20 * 20;
-             x < clip.x + clip.width;
-             x += 20) {
-
-            for (int y = clip.y / 20 * 20;
-                 y < clip.y + clip.height;
-                 y += 20) {
-
-                g.fillOval(x, y, 2, 2);
+        long startX = Math.floorDiv((long) clip.x, 20) * 20;
+        long startY = Math.floorDiv((long) clip.y, 20) * 20;
+        for (long x = startX; x < clip.getMaxX(); x += 20) {
+            for (long y = startY; y < clip.getMaxY(); y += 20) {
+                g.fillOval((int) x, (int) y, 2, 2);
             }
         }
     }

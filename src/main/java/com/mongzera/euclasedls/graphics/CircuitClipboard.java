@@ -28,8 +28,6 @@ final class CircuitClipboard {
     private final List<GateSnapshot> gates = new ArrayList<>();
     private final List<WireSnapshot> wires = new ArrayList<>();
 
-    private int width;
-    private int height;
 
     public boolean isEmpty() {
         return gates.isEmpty();
@@ -58,26 +56,10 @@ final class CircuitClipboard {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
 
-        int maxX = Integer.MIN_VALUE;
-        int maxY = Integer.MIN_VALUE;
-
-        // Calculate the selection bounds
         for (CircuitGate gate : selected) {
-
             minX = Math.min(minX, gate.x);
             minY = Math.min(minY, gate.y);
-
-            maxX = Math.max(
-                    maxX, gate.x + gate.width
-            );
-
-            maxY = Math.max(
-                    maxY, gate.y + gate.height
-            );
         }
-
-        width = maxX - minX;
-        height = maxY - minY;
 
         // Copy selected components
         for (CircuitGate gate : selected) {
@@ -131,35 +113,16 @@ final class CircuitClipboard {
     // Paste
     // --------------------------------------------------
 
-    public List<CircuitGate> paste(
-            CircuitDocument doc,
-            Point position,
-            int worldWidth,
-            int worldHeight
-    ) {
+    public List<CircuitGate> paste(CircuitDocument doc, Point position) {
         List<CircuitGate> created = new ArrayList<>();
-
-        if (isEmpty()) return created;
-
-        // Clamp the entire circuit as a group
-        int x = Math.max(30, Math.min(
-                position.x,
-                worldWidth - width - 20
-        ));
-
-        int y = Math.max(15, Math.min(
-                position.y,
-                worldHeight - height - 14
-        ));
-
         // Create independent component instances
         for (GateSnapshot snapshot : gates) {
 
             CircuitGate gate = doc.add(
                     snapshot.kind(),
                     snapshot.custom(),
-                    x + snapshot.x(),
-                    y + snapshot.y()
+                    position.x + snapshot.x(),
+                    position.y + snapshot.y()
             );
 
             // Restore manually assigned inputs

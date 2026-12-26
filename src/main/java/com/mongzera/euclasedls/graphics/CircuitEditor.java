@@ -59,15 +59,9 @@ public final class CircuitEditor {
 
         toolbar.add(button("Load Component", () -> loadComponent(canvas, palette, status)));
 
-        JScrollPane scroll = new JScrollPane(canvas);
-
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getHorizontalScrollBar().setUnitIncrement(24);
-        scroll.getVerticalScrollBar().setUnitIncrement(24);
-
         // Layout
         frame.add(toolbar, BorderLayout.NORTH);
-        frame.add(scroll, BorderLayout.CENTER);
+        frame.add(canvas, BorderLayout.CENTER);
         frame.add(palette, BorderLayout.EAST);
         frame.add(status, BorderLayout.SOUTH);
 
@@ -137,7 +131,7 @@ public final class CircuitEditor {
 
         JScrollPane form = new JScrollPane(fields);
         form.setPreferredSize(new Dimension(450, Math.min(360, fields.getPreferredSize().height + 8)));
-        JCheckBox save = new JCheckBox("Save a copy as JSON");
+        JCheckBox save = new JCheckBox("Save a copy as JSON", true);
         Object[] message = {"Save in the default components folder to load automatically on startup.",
                 "Unwired inputs start at 0. Switch states are temporary.", form, save};
         while (JOptionPane.showConfirmDialog(canvas, message, "Create Component",
