@@ -1,5 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.formdev.flatlaf.FlatDarculaLaf;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import com.mongzera.euclasedls.sim.circuit.TerminalNode;
 import com.mongzera.euclasedls.persistence.CircuitJson;
@@ -19,8 +20,13 @@ public final class CircuitEditor {
 
     private static final Path LIBRARY = Path.of(System.getProperty("user.home"), "EuclaseDLS", "components");
 
-    private static final Color PANEL =
-            new Color(25, 34, 46);
+    static void installTheme() {
+        FlatDarculaLaf.setup();
+        UIManager.put("Button.arc", 10);
+        UIManager.put("Component.arc", 8);
+        UIManager.put("TextComponent.arc", 8);
+        UIManager.put("ScrollBar.thumbArc", 12);
+    }
 
     private CircuitEditor() {}
 
@@ -30,16 +36,11 @@ public final class CircuitEditor {
 
     public static void open() {
 
-        JFrame frame = new JFrame(
-                "EuclaseDLS — Circuit Editor"
-        );
-
-        frame.setDefaultCloseOperation(
-                JFrame.DISPOSE_ON_CLOSE
-        );
+        installTheme();
+        JFrame frame = new JFrame();
 
         // Status bar
-        JLabel status = createStatusBar();
+        JLabel status = new JLabel("Ready");
 
         // Circuit
         CircuitDocument document = new CircuitDocument();
@@ -50,26 +51,24 @@ public final class CircuitEditor {
         );
 
         // Interface panels
-        JPanel toolbar = createToolbar(canvas);
-
+        canvas.reset(true);
+        ProjectMenu projects = new ProjectMenu(frame, canvas, status);
+        JMenuBar menuBar = new JMenuBar();
+        menuBar.add(projects);
+        frame.setJMenuBar(menuBar);
         GatePalette palette = createPalette(canvas);
-
-        toolbar.add(button("Create Component", () ->
-                createComponent(canvas, document, palette, status)));
-
-        toolbar.add(button("Load Component", () -> loadComponent(canvas, palette, status)));
+        JPanel toolbar = createToolbar(canvas, projects, palette, document, status);
 
         // Layout
         frame.add(toolbar, BorderLayout.NORTH);
         frame.add(canvas, BorderLayout.CENTER);
         frame.add(palette, BorderLayout.EAST);
-        frame.add(status, BorderLayout.SOUTH);
+        frame.add(createStatusBar(status, canvas), BorderLayout.SOUTH);
 
         frame.setSize(1280, 730);
         frame.setMinimumSize(new Dimension(900, 480));
         frame.setLocationRelativeTo(null);
 
-        canvas.reset(true);
 
         palette.onRefresh(LIBRARY, () -> refreshLibrary(canvas, palette, status));
         frame.setVisible(true);
@@ -285,64 +284,48 @@ public final class CircuitEditor {
     // Toolbar
     // --------------------------------------------------
 
-    private static JPanel createToolbar(
-            CircuitCanvas canvas) {
-
-        JPanel toolbar = new JPanel(
-                new FlowLayout(FlowLayout.LEFT, 8, 9)
-        );
-
-        toolbar.setBackground(PANEL);
-
+    private static JPanel createToolbar(CircuitCanvas canvas, ProjectMenu projects, GatePalette palette,
+                                        CircuitDocument document, JLabel status) {
+        JPanel toolbar = new JPanel();
+        toolbar.setLayout(new BoxLayout(toolbar, BoxLayout.X_AXIS));
+        toolbar.setBorder(new EmptyBorder(8, 12, 8, 12));
         JLabel title = new JLabel("EuclaseDLS");
-
-        title.setFont(
-                title.getFont().deriveFont(Font.BOLD, 16f)
-        );
-
-        title.setForeground(CircuitPainter.TEXT);
-        title.setBorder(new EmptyBorder(0, 6, 0, 12));
-
+        title.putClientProperty("FlatLaf.styleClass", "h3");
         toolbar.add(title);
-
-        toolbar.add(button(
-                "Delete", canvas::deleteSelection
-        ));
-
-        toolbar.add(button(
-                "Example", () -> canvas.reset(true)
-        ));
-
-        toolbar.add(button(
-                "Clear", () -> canvas.reset(false)
-        ));
-
-        JLabel legend = new JLabel(
-                "Green = 1   |   Gray = 0"
-        );
-
-        legend.setForeground(CircuitPainter.LOW);
-        legend.setBorder(new EmptyBorder(0, 14, 0, 0));
-
-        toolbar.add(legend);
-
+        toolbar.add(Box.createHorizontalStrut(20));
+        toolbar.add(button("Example", () -> projects.reset(true)));
+        toolbar.add(Box.createHorizontalStrut(6));
+        toolbar.add(button("Clear", () -> projects.reset(false)));
+        toolbar.add(Box.createHorizontalStrut(6));
+        toolbar.add(button("Delete", canvas::deleteSelection));
+        toolbar.add(Box.createHorizontalGlue());
+        toolbar.add(button("Load Component", () -> loadComponent(canvas, palette, status)));
+        toolbar.add(Box.createHorizontalStrut(8));
+        JButton create = button("Create Component", () -> createComponent(canvas, document, palette, status));
+        create.putClientProperty("FlatLaf.style", "background: #365D91; foreground: #FFFFFF");
+        toolbar.add(create);
         return toolbar;
     }
 
-    // --------------------------------------------------
-    // Status bar
-    // --------------------------------------------------
+    private static JPanel createStatusBar(JLabel status, CircuitCanvas canvas) {
+        JPanel bar = new JPanel(new BorderLayout(16, 0));
+        bar.setBorder(new EmptyBorder(5, 14, 5, 12));
+        bar.add(status, BorderLayout.CENTER);
+        status.addPropertyChangeListener("text", event -> status.setToolTipText(status.getText()));
 
-    private static JLabel createStatusBar() {
-
-        JLabel status = new JLabel("Ready");
-
-        status.setForeground(CircuitPainter.TEXT);
-        status.setBorder(new EmptyBorder(9, 14, 9, 14));
-        status.setOpaque(true);
-        status.setBackground(PANEL);
-
-        return status;
+        JPanel signals = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        JLabel high = new JLabel("\u25cf  1  High");
+        high.setForeground(CircuitPainter.HIGH);
+        signals.add(high);
+        signals.add(new JLabel("\u25cf  0  Low"));
+        JButton zoom = button("100%", canvas::resetView);
+        zoom.putClientProperty("JButton.buttonType", "toolBarButton");
+        zoom.setToolTipText("Reset view (Home)");
+        canvas.addPropertyChangeListener("zoom", event ->
+                zoom.setText(Math.round(canvas.getZoom() * 100) + "%"));
+        signals.add(zoom);
+        bar.add(signals, BorderLayout.EAST);
+        return bar;
     }
 
     // --------------------------------------------------
@@ -438,19 +421,7 @@ public final class CircuitEditor {
 
         JButton button = new JButton(label);
 
-        button.setFocusable(false);
-        button.setForeground(CircuitPainter.TEXT);
-        button.setBackground(CircuitPainter.FILL);
-
-        button.setBorder(
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(
-                                new Color(66, 83, 104)
-                        ),
-                        new EmptyBorder(7, 12, 7, 12)
-                )
-        );
-
+        button.setMargin(new Insets(5, 12, 5, 12));
         button.addActionListener(e -> action.run());
 
         return button;

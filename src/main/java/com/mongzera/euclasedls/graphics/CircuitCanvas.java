@@ -149,6 +149,23 @@ public class CircuitCanvas extends JPanel {
         controller.reset(sample);
     }
 
+    CircuitProject snapshot() {
+        finishRename(true);
+        return CircuitProject.capture(doc, viewport.snapshot());
+    }
+
+    void openProject(CircuitProject project) {
+        CircuitDocument loaded = project.rebuild();
+        controller.reset(false);
+        doc.replaceWith(loaded);
+        viewport.restore(project.view());
+        repaint();
+    }
+
+    void resetView() {
+        controller.resetView();
+    }
+
     public double getZoom() {
         return viewport.getZoom();
     }

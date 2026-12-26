@@ -32,6 +32,11 @@ public class CanvasViewport {
     @Deprecated
     public int getWorldHeight() { return Integer.MAX_VALUE; }
 
+    private void setZoom(double value) {
+        zoom = value;
+        canvas.putClientProperty("zoom", value);
+    }
+
     public double getZoom() { return zoom; }
 
     public Point toWorld(Point point) {
@@ -55,7 +60,7 @@ public class CanvasViewport {
         double ratio = next / zoom;
         offsetX = anchor.x - (anchor.x - offsetX) * ratio;
         offsetY = anchor.y - (anchor.y - offsetY) * ratio;
-        zoom = next;
+        setZoom(next);
         canvas.repaint();
         return toWorld(anchor);
     }
@@ -67,9 +72,29 @@ public class CanvasViewport {
         return toWorld(anchor);
     }
 
+    public record View(double offsetX, double offsetY, double zoom) {
+        public View {
+            if (!Double.isFinite(offsetX) || !Double.isFinite(offsetY) ||
+                    !Double.isFinite(zoom) || zoom < MIN_ZOOM || zoom > MAX_ZOOM) {
+                throw new IllegalArgumentException("Invalid viewport");
+            }
+        }
+    }
+
+    public View snapshot() {
+        return new View(offsetX, offsetY, zoom);
+    }
+
+    public void restore(View view) {
+        offsetX = view.offsetX();
+        offsetY = view.offsetY();
+        setZoom(view.zoom());
+        canvas.repaint();
+    }
+
     public void reset() {
         offsetX = offsetY = 0;
-        zoom = 1.0;
+        setZoom(1.0);
         canvas.repaint();
     }
 }

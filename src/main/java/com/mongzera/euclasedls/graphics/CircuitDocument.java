@@ -95,6 +95,16 @@ final class CircuitDocument {
         gates.remove(gate);
     }
 
+    // Adopt the already validated graph without reconnecting its live nodes.
+    void replaceWith(CircuitDocument loaded) {
+        gates.clear();
+        wires.clear();
+        nets.clear();
+        gates.addAll(loaded.gates);
+        wires.addAll(loaded.wires);
+        nets.putAll(loaded.nets);
+    }
+
     void clear() {
         for (CircuitGate gate : new ArrayList<>(gates)) remove(gate);
     }

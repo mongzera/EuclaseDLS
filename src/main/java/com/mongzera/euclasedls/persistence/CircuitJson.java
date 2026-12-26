@@ -46,7 +46,7 @@ public final class CircuitJson {
         }
     }
 
-    private static JsonObject encode(CircuitDefinition definition) {
+    public static JsonObject encode(CircuitDefinition definition) {
         JsonObject result = new JsonObject();
         result.addProperty("name", definition.name());
         result.add("inputs", JSON.toJsonTree(definition.inputs()));
@@ -68,7 +68,7 @@ public final class CircuitJson {
         return result;
     }
 
-    private static CircuitDefinition decode(JsonObject data) {
+    public static CircuitDefinition decode(JsonObject data) {
         String name = text(field(data, "name"));
         List<String> inputs = labels(data, "inputs");
         List<String> outputs = labels(data, "outputs");

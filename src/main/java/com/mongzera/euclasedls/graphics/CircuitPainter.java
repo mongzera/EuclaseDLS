@@ -9,13 +9,13 @@ import java.awt.geom.*;
 
 final class CircuitPainter {
 
-    static final Color BACKGROUND = new Color(17, 24, 34);
-    static final Color GRID = new Color(37, 49, 63);
+    static final Color BACKGROUND = new Color(32, 33, 36);
+    static final Color GRID = new Color(58, 60, 64);
     static final Color HIGH = new Color(65, 220, 156);
-    static final Color LOW = new Color(113, 133, 157);
+    static final Color LOW = new Color(137, 147, 160);
     static final Color ACCENT = new Color(107, 166, 255);
     static final Color TEXT = new Color(225, 234, 245);
-    static final Color FILL = new Color(38, 54, 72);
+    static final Color FILL = new Color(54, 57, 63);
 
     private CircuitPainter() {}
 
