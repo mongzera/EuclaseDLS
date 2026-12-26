@@ -74,7 +74,7 @@ final class CircuitPainter {
                 d.drawString(gate.label(), 12, 21);
                 return;
             }
-            if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
+            if (gate.isInputTerminal()) {
                 drawInput(d, gate);
                 return;
             }else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE) {
@@ -82,6 +82,11 @@ final class CircuitPainter {
                 return;
             }
 
+            if (gate.isDisplay() || gate.kind == CircuitGate.Kind.HIGH || gate.kind == CircuitGate.Kind.LOW) {
+                DevicePainter.draw(d, gate);
+                drawPins(d, gate, doc);
+                return;
+            }
             drawLeads(d, gate);
             if (gate.definition instanceof CircuitDefinition circuit) {
                 drawCircuit(d, gate, circuit, selected);
@@ -158,6 +163,7 @@ final class CircuitPainter {
     private static void drawGateLabel(
             Graphics2D g, CircuitGate gate) {
 
+        if (gate.kind == CircuitGate.Kind.BUFFER) return;
         String name = gate.kind.name();
 
         g.setColor(TEXT);
@@ -282,15 +288,17 @@ final class CircuitPainter {
         g.drawLine(65, 38, 110, 38);
 
         g.setColor(high ? new Color(25, 110, 75) : FILL);
-        g.fillRoundRect(15, 15, 50, 46, 8, 8);
+        int arc = gate.kind == CircuitGate.Kind.BUTTON ? 46 : 8;
+        g.fillRoundRect(15, 15, 50, 46, arc, arc);
 
         g.setColor(color);
-        g.drawRoundRect(15, 15, 50, 46, 8, 8);
+        g.drawRoundRect(15, 15, 50, 46, arc, arc);
 
         g.setColor(TEXT);
         g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 24));
 
-        String value = high ? "1" : "0";
+        String value = gate.kind == CircuitGate.Kind.BUTTON ? "PUSH" : high ? "1" : "0";
+        if (gate.kind == CircuitGate.Kind.BUTTON) g.setFont(CircuitGate.LABEL);
         FontMetrics fm = g.getFontMetrics();
 
         g.drawString(value, 40 - fm.stringWidth(value) / 2, 46);

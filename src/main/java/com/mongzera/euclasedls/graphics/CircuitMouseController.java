@@ -21,6 +21,7 @@ public class CircuitMouseController extends MouseAdapter {
     private final CircuitSelection selection = new CircuitSelection();
     private final CircuitClipboard clipboard = new CircuitClipboard();
 
+    private CircuitGate pressedButton;
     CircuitWire selectedWire;
     boolean snap;
     private CircuitGate wireSource;
@@ -143,6 +144,7 @@ public class CircuitMouseController extends MouseAdapter {
 
     @Override
     public void mouseReleased(MouseEvent e) {
+        if (SwingUtilities.isLeftMouseButton(e)) releaseButton();
 
         if (SwingUtilities.isMiddleMouseButton(e)) {
             endPan();
@@ -364,11 +366,17 @@ public class CircuitMouseController extends MouseAdapter {
 
             // Toggle terminals without affecting selection
             if (!ctrl && !shift &&
-                    gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
+                    gate.isInputTerminal()) {
 
                 Rectangle switchBounds = gate.worldBounds(new Rectangle(15, 15, 50, 46));
                 if (switchBounds.contains(mouse)) {
 
+                    if (gate.kind == CircuitGate.Kind.BUTTON) {
+                        pressedButton = gate;
+                        gate.outputs[0].setStateOn();
+                        status.accept("Button pressed.");
+                        return;
+                    }
                     gate.outputs[0].toggle();
 
                     status.accept("Input toggled.");
@@ -570,7 +578,16 @@ public class CircuitMouseController extends MouseAdapter {
         canvas.repaint();
     }
 
+    void releaseButton() {
+        if (pressedButton == null) return;
+        pressedButton.outputs[0].setStateOff();
+        pressedButton = null;
+        status.accept("Button released.");
+        canvas.repaint();
+    }
+
     void clearInteraction() {
+        releaseButton();
         endPan();
         selection.clear();
         selectedWire = null;
@@ -636,6 +653,7 @@ public class CircuitMouseController extends MouseAdapter {
     }
 
     public void reset(boolean sample) {
+        releaseButton();
         selectedWire = null;
 
         endPan();

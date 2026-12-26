@@ -3,6 +3,7 @@ package com.mongzera.euclasedls.graphics;
 import com.formdev.flatlaf.FlatDarculaLaf;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import com.mongzera.euclasedls.sim.circuit.TerminalNode;
+import com.mongzera.euclasedls.sim.circuit.StandardCircuits;
 import com.mongzera.euclasedls.persistence.CircuitJson;
 import com.mongzera.euclasedls.persistence.ComponentLibrary;
 import java.util.concurrent.ExecutionException;
@@ -117,7 +118,7 @@ public final class CircuitEditor {
         int inputs = 0, outputs = 0;
         for (CircuitGate gate : document.gates()) {
             TerminalNode terminal;
-            if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
+            if (gate.isInputTerminal()) {
                 terminal = (TerminalNode) gate.outputs[0];
                 fields.add(new JLabel("Input " + (++inputs)));
             } else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE) {
@@ -202,7 +203,7 @@ public final class CircuitEditor {
         }
     }
 
-    private static GatePalette createPalette(
+    static GatePalette createPalette(
             CircuitCanvas canvas) {
 
         GatePalette palette = new GatePalette();
@@ -279,6 +280,19 @@ public final class CircuitEditor {
                 )
         );
 
+        palette.addSlot("BUFFER", GatePainter::drawBuffer, () -> canvas.addGate(CircuitGate.Kind.BUFFER));
+        palette.addSlot("HIGH", DevicePainter.sourceIcon("1", CircuitPainter.HIGH),
+                () -> canvas.addGate(CircuitGate.Kind.HIGH));
+        palette.addSlot("LOW", DevicePainter.sourceIcon("0", CircuitPainter.LOW),
+                () -> canvas.addGate(CircuitGate.Kind.LOW));
+        palette.addSlot("Push Button", DevicePainter.sourceIcon("PUSH", CircuitPainter.ACCENT),
+                () -> canvas.addGate(CircuitGate.Kind.BUTTON));
+        palette.addSlot("LED", DevicePainter::ledIcon, () -> canvas.addGate(CircuitGate.Kind.LED));
+        palette.addSlot("7-Segment", DevicePainter::displayIcon,
+                () -> canvas.addGate(CircuitGate.Kind.SEVEN_SEGMENT));
+        for (CircuitDefinition definition : StandardCircuits.ALL) {
+            palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
+        }
         return palette;
     }
 

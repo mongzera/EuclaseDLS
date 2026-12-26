@@ -121,8 +121,8 @@ final class CircuitDocument {
         Map<CircuitGate, String> ids = new IdentityHashMap<>();
         Map<CircuitGate, Integer> pins = new IdentityHashMap<>();
         for (CircuitGate gate : gates) {
-            if (gate.kind == CircuitGate.Kind.NOTE) continue;
-            if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
+            if (gate.kind == CircuitGate.Kind.NOTE || gate.isDisplay()) continue;
+            if (gate.isInputTerminal()) {
                 pins.put(gate, inputs.size());
                 inputs.add(labelFor.apply((TerminalNode) gate.outputs[0]));
                 ids.put(gate, CircuitDefinition.INPUT);
@@ -141,6 +141,7 @@ final class CircuitDocument {
         if (outputs.isEmpty()) throw new IllegalArgumentException("Add an output terminal first.");
         List<CircuitDefinition.Connection> connections = new ArrayList<>();
         for (CircuitWire wire : wires) {
+            if (wire.target.isDisplay()) continue;
             connections.add(new CircuitDefinition.Connection(
                     ids.get(wire.source), pins.getOrDefault(wire.source, wire.output),
                     ids.get(wire.target), pins.getOrDefault(wire.target, wire.input)));

@@ -38,6 +38,9 @@ public class CircuitCanvas extends JPanel {
                 status
         );
 
+        addFocusListener(new FocusAdapter() {
+            @Override public void focusLost(FocusEvent event) { controller.releaseButton(); }
+        });
         restartHistory();
         addMouseListener(controller);
         addMouseMotionListener(controller);
@@ -235,6 +238,27 @@ public class CircuitCanvas extends JPanel {
         command(view, "Zoom to fit", "ctrl 0", controller::fit);
         view.add("Reset view (Home)").addActionListener(event -> controller.resetView());
         JMenu help = bar.add(new JMenu("Help"));
+        help.add("Component guide").addActionListener(event -> JOptionPane.showMessageDialog(this, """
+                Push Button    Hold to drive HIGH. Release to return to LOW.
+                LED            Lights when the input is HIGH.
+                7-Segment      Active HIGH. Pins a-f run clockwise from the top; g is the middle.
+                Buffer         Copies its input. HIGH and LOW are fixed sources.
+
+                Words          Bit 0 is the least significant bit. A inputs precede B inputs.
+                Subtractors    A - B - Bin. Bout indicates an unsigned borrow.
+                Multiplexer    Select 0 chooses A, 1 chooses B.
+                Demultiplexer  Select routes Data to Y0 or Y1.
+                Encoder        Use one active input D0-D3. Valid indicates any active input.
+                Decoder        A1:A0 selects one of Y0-Y3.
+                Comparator     Unsigned four-bit comparison.
+                Shifter        Shift one position with zero fill. Right = 1 shifts right.
+                               Out is the bit shifted out.
+                ALU            Op1:Op0 selects 00 add, 01 subtract, 10 AND, 11 OR.
+                               Carry/Borrow is LOW for logic operations. Zero tests the result.
+
+                Component export uses buttons as inputs. Use output terminals for outputs.
+                LED and display indicators stay in the project.
+                """, "Component guide", JOptionPane.PLAIN_MESSAGE));
         command(help, "Keyboard shortcuts", "F1", () -> JOptionPane.showMessageDialog(this, """
                 Ctrl+N / O / S     New / Open / Save
                 Ctrl+Shift+S       Save as

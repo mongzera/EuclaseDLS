@@ -11,7 +11,8 @@ import java.util.Objects;
 
 /** Visual placement and references to the real simulation nodes. */
 final class CircuitGate {
-    enum Kind { INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT, CUSTOM, NOTE }
+    enum Kind { INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT, CUSTOM, NOTE,
+        BUFFER, HIGH, LOW, BUTTON, LED, SEVEN_SEGMENT }
     static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 13);
     private static final FontRenderContext METRICS = new FontRenderContext(null, true, true);
     private static int inputTerminalNodeCount;
@@ -38,9 +39,18 @@ final class CircuitGate {
             setLabel("Note");
             return;
         }
-        if (kind == Kind.INPUT_TERMINAL_NODE) {
+        if (kind == Kind.LED || kind == Kind.SEVEN_SEGMENT) {
+            definition = null;
+            inputs = new Node[kind == Kind.LED ? 1 : 7];
+            for (int i = 0; i < inputs.length; i++) inputs[i] = new com.mongzera.euclasedls.sim.nodes.InputNode();
+            outputs = new Node[0];
+            width = kind == Kind.LED ? 110 : 160;
+            height = kind == Kind.LED ? 76 : 226;
+            return;
+        }
+        if (isInputTerminal()) {
             InputTerminalNode node = new InputTerminalNode();
-            node.setName("Input Terminal " + inputTerminalNodeCount++);
+            node.setName((kind == Kind.BUTTON ? "Button " : "Input Terminal ") + inputTerminalNodeCount++);
             inputs = new Node[0];
             outputs = new Node[]{node};
             definition = null;
@@ -76,9 +86,17 @@ final class CircuitGate {
         return (int) Math.ceil(LABEL.getStringBounds(text, METRICS).getWidth());
     }
 
+    boolean isInputTerminal() {
+        return kind == Kind.INPUT_TERMINAL_NODE || kind == Kind.BUTTON;
+    }
+
+    boolean isDisplay() {
+        return kind == Kind.LED || kind == Kind.SEVEN_SEGMENT;
+    }
+
     TerminalNode terminal() {
         return switch (kind) {
-            case INPUT_TERMINAL_NODE -> (TerminalNode) outputs[0];
+            case INPUT_TERMINAL_NODE, BUTTON -> (TerminalNode) outputs[0];
             case OUTPUT_TERMINAL_NODE -> (TerminalNode) inputs[0];
             default -> null;
         };
@@ -109,7 +127,7 @@ final class CircuitGate {
 
     Rectangle labelBounds() {
         if (kind == Kind.NOTE) return bounds();
-        int center = kind == Kind.INPUT_TERMINAL_NODE ? 40 : 70;
+        int center = isInputTerminal() ? 40 : 70;
         int size = Math.max(70, textWidth(label()) + 8);
         return worldBounds(new Rectangle(center - size / 2, -6, size, 20));
     }

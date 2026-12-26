@@ -10,7 +10,8 @@ public sealed interface GateDefinition permits GateDefinition.Basic, CircuitDefi
 
     enum Basic implements GateDefinition {
         AND(AndGate::new), OR(OrGate::new), XOR(XorGate::new),
-        NAND(NandGate::new), NOR(NorGate::new), XNOR(XnorGate::new), NOT(NotGate::new);
+        NAND(NandGate::new), NOR(NorGate::new), XNOR(XnorGate::new), NOT(NotGate::new),
+        BUFFER(BufferGate::new), HIGH(() -> new ConstantGate(true)), LOW(() -> new ConstantGate(false));
 
         private final Supplier<Gate> factory;
 
