@@ -1,5 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.sim.circuit.TerminalNode;
 import com.mongzera.euclasedls.sim.nodes.State;
 
 import java.awt.*;
@@ -64,8 +65,11 @@ final class CircuitPainter {
                 drawSelection(d);
             }
 
-            if (gate.kind == CircuitGate.Kind.TERMINAL_NODE) {
+            if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
                 drawInput(d, gate);
+                return;
+            }else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE) {
+                drawOutput(d, gate);
                 return;
             }
 
@@ -228,10 +232,29 @@ final class CircuitPainter {
     // Terminal rendering
     // --------------------------------------------------
 
-    private static void drawInput(
-            Graphics2D g, CircuitGate gate) {
+    private static void drawTerminalName(
+            Graphics2D g, TerminalNode terminal, int centerX, int y) {
 
-        boolean high = gate.output.getState() == State.ON;
+        String name = terminal.getName();
+
+        if (name == null || name.isBlank()) return;
+
+        g.setColor(TEXT);
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+
+        FontMetrics fm = g.getFontMetrics();
+
+        g.drawString(
+                name,
+                centerX - fm.stringWidth(name) / 2,
+                y
+        );
+    }
+
+    private static void drawInput(Graphics2D g, CircuitGate gate) {
+
+        byte state = gate.output.getState();
+        boolean high = state == State.ON;
 
         Color color = high ? HIGH : LOW;
 
@@ -246,13 +269,48 @@ final class CircuitPainter {
         g.drawRoundRect(15, 15, 50, 46, 8, 8);
 
         g.setColor(TEXT);
-        g.setFont(new Font(
-                Font.MONOSPACED, Font.BOLD, 24
-        ));
+        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 24));
 
-        g.drawString(high ? "1" : "0", 33, 46);
+        String value = high ? "1" : "0";
+        FontMetrics fm = g.getFontMetrics();
 
-        pin(g, 110, 38, gate.output.getState(), false);
+        g.drawString(value, 40 - fm.stringWidth(value) / 2, 46);
+
+        pin(g, 110, 38, state, false);
+
+        // Terminal name
+        drawTerminalName(g, (TerminalNode) gate.output, 40, 8);
+    }
+
+    private static void drawOutput(Graphics2D g, CircuitGate gate) {
+
+        byte state = gate.inputs[0].getState();
+        boolean high = state == State.ON;
+
+        Color color = high ? HIGH : LOW;
+
+        g.setColor(color);
+        g.setStroke(new BasicStroke(2f));
+        g.drawLine(0, 38, 45, 38);
+
+        g.setColor(high ? new Color(25, 110, 75) : FILL);
+        g.fillOval(45, 15, 50, 46);
+
+        g.setColor(color);
+        g.drawOval(45, 15, 50, 46);
+
+        g.setColor(TEXT);
+        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 24));
+
+        String value = high ? "1" : "0";
+        FontMetrics fm = g.getFontMetrics();
+
+        g.drawString(value, 70 - fm.stringWidth(value) / 2, 46);
+
+        pin(g, 0, 38, state, false);
+
+        // Terminal name
+        drawTerminalName(g, (TerminalNode) gate.inputs[0], 70, 8);
     }
 
     // --------------------------------------------------

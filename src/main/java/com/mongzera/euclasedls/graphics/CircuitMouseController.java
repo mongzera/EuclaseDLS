@@ -348,7 +348,7 @@ public class CircuitMouseController extends MouseAdapter {
 
             // Toggle terminals without affecting selection
             if (!ctrl && !shift &&
-                    gate.kind == CircuitGate.Kind.TERMINAL_NODE) {
+                    gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
 
                 Rectangle switchBounds = new Rectangle(
                         gate.x + 15,

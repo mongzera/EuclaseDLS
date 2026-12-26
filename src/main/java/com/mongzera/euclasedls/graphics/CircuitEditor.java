@@ -73,9 +73,17 @@ public final class CircuitEditor {
 
         palette.addSlot(
                 "INPUT",
-                CircuitEditor::drawTerminalIcon,
+                CircuitEditor::drawInputTerminalIcon,
                 () -> canvas.addGate(
-                        CircuitGate.Kind.TERMINAL_NODE
+                        CircuitGate.Kind.INPUT_TERMINAL_NODE
+                )
+        );
+
+        palette.addSlot(
+                "OUTPUT",
+                CircuitEditor::drawOutputTerminalIcon,
+                () -> canvas.addGate(
+                        CircuitGate.Kind.OUTPUT_TERMINAL_NODE
                 )
         );
 
@@ -206,7 +214,7 @@ public final class CircuitEditor {
     // Terminal icon
     // --------------------------------------------------
 
-    private static void drawTerminalIcon(
+    private static void drawInputTerminalIcon(
             Graphics2D g,
             Rectangle bounds,
             Color fill,
@@ -242,6 +250,40 @@ public final class CircuitEditor {
                 Font.BOLD,
                 22
         ));
+
+        FontMetrics fm = g.getFontMetrics();
+
+        g.drawString(
+                "0",
+                x + (size - fm.stringWidth("0")) / 2,
+                y + (size + fm.getAscent() - fm.getDescent()) / 2
+        );
+    }
+
+    private static void drawOutputTerminalIcon( Graphics2D g, Rectangle bounds, Color fill, Color outline) {
+
+        int size = Math.min(bounds.width, bounds.height) - 8;
+        size = Math.max(1, size);
+
+        int x = bounds.x + (bounds.width - size) / 2;
+        int y = bounds.y + (bounds.height - size) / 2;
+        int centerY = y + size / 2;
+
+        // Connection line on the left
+        g.setColor(outline);
+        g.setStroke(new BasicStroke(2f));
+        g.drawLine(bounds.x, centerY, x, centerY);
+
+        // Circular indicator
+        g.setColor(fill);
+        g.fillOval(x, y, size, size);
+
+        g.setColor(outline);
+        g.drawOval(x, y, size, size);
+
+        // Centered value
+        g.setColor(CircuitPainter.TEXT);
+        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 22));
 
         FontMetrics fm = g.getFontMetrics();
 

@@ -1,21 +1,24 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.sim.circuit.OutputTerminalNode;
 import com.mongzera.euclasedls.sim.gates.*;
-import com.mongzera.euclasedls.sim.nodes.InputNode;
+import com.mongzera.euclasedls.sim.circuit.InputTerminalNode;
 import com.mongzera.euclasedls.sim.nodes.Node;
-import com.mongzera.euclasedls.sim.nodes.TerminalNode;
 
 import java.awt.Point;
 import java.awt.Rectangle;
 
 /** Visual placement and references to the real simulation nodes. */
 final class CircuitGate {
-    enum Kind {TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT }
+    enum Kind {INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT }
     static final int WIDTH = 110, HEIGHT = 76;
     final Kind kind;
     final Node[] inputs;
     final Node output;
     int x, y;
+
+    private static int inputTerminalNodeCount = 0;
+    private static int outputTerminalNodeCount = 0;
 
     private CircuitGate(Kind kind, Gate gate, Node output, int x, int y) {
         this.kind = kind;
@@ -36,8 +39,9 @@ final class CircuitGate {
     static CircuitGate create(Kind kind, int x, int y) {
 
         switch (kind){
-            case TERMINAL_NODE: {
-                TerminalNode node = new TerminalNode();
+            case INPUT_TERMINAL_NODE: {
+                InputTerminalNode node = new InputTerminalNode();
+                node.setName("Input Terminal " + inputTerminalNodeCount++);
                 return new CircuitGate(
                         kind,
                         new Node[]{node},
@@ -46,6 +50,18 @@ final class CircuitGate {
                         y
                 );
             }
+            case OUTPUT_TERMINAL_NODE: {
+                OutputTerminalNode node = new OutputTerminalNode();
+                node.setName("Output Terminal " + outputTerminalNodeCount++);
+                return new CircuitGate(
+                        kind,
+                        new Node[]{node},
+                        node,
+                        x,
+                        y
+                );
+            }
+
             case NOT: {
                 NotGate gate = new NotGate();
                 return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);

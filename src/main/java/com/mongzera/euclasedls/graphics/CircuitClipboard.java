@@ -96,7 +96,7 @@ final class CircuitClipboard {
                     gate.x - minX,
                     gate.y - minY,
                     inputStates,
-                    gate.kind == CircuitGate.Kind.TERMINAL_NODE
+                    gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE
                             ? gate.output.getState()
                             : State.OFF
             ));
@@ -163,7 +163,7 @@ final class CircuitClipboard {
             }
 
             // Restore external terminal state
-            if (gate.kind == CircuitGate.Kind.TERMINAL_NODE) {
+            if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
 
                 gate.output.setState(
                         snapshot.terminalState()
