@@ -17,8 +17,8 @@ public class CircuitMouseController extends MouseAdapter {
     private final CanvasViewport viewport;
     private final Consumer<String> status;
 
-    private final CircuitSelection selection =
-            new CircuitSelection();
+    private final CircuitSelection selection = new CircuitSelection();
+    private final CircuitClipboard clipboard = new CircuitClipboard();
 
     private CircuitGate wireSource;
 
@@ -167,6 +167,49 @@ public class CircuitMouseController extends MouseAdapter {
                 "Zoom: %.0f%%",
                 viewport.getZoom() * 100
         ));
+    }
+
+    // --------------------------------------------------
+    // Copy & Pasting
+    // --------------------------------------------------
+    public void copySelection() {
+
+        if (selection.isEmpty()) return;
+
+        clipboard.copy(
+                doc,
+                selection.getSelected()
+        );
+
+        status.accept(
+                clipboard.size() + " component(s) copied."
+        );
+    }
+
+    public void pasteSelection() {
+
+        if (clipboard.isEmpty()) return;
+
+        endPan();
+        selection.endGesture();
+
+        List<CircuitGate> pasted = clipboard.paste(
+                doc,
+                mouse,
+                viewport.getWorldWidth(),
+                viewport.getWorldHeight()
+        );
+
+        wireSource = null;
+
+        // Automatically select the pasted circuit
+        selection.selectAll(pasted);
+
+        status.accept(
+                pasted.size() + " component(s) pasted."
+        );
+
+        canvas.repaint();
     }
 
     // --------------------------------------------------

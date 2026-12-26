@@ -60,6 +60,18 @@ public class CircuitCanvas extends JPanel {
                 "selectAll",
                 controller::selectAll
         );
+
+        bind(
+                "ctrl C",
+                "copySelection",
+                controller::copySelection
+        );
+
+        bind(
+                "ctrl V",
+                "pasteSelection",
+                controller::pasteSelection
+        );
     }
 
     // --------------------------------------------------
