@@ -1,115 +1,79 @@
 package com.mongzera.euclasedls.graphics;
 
-import com.mongzera.euclasedls.sim.circuit.OutputTerminalNode;
-import com.mongzera.euclasedls.sim.gates.*;
-import com.mongzera.euclasedls.sim.circuit.InputTerminalNode;
+import com.mongzera.euclasedls.sim.circuit.*;
+import com.mongzera.euclasedls.sim.gates.Gate;
 import com.mongzera.euclasedls.sim.nodes.Node;
 
-import java.awt.Point;
-import java.awt.Rectangle;
+import java.awt.*;
+import java.awt.font.FontRenderContext;
+import java.util.List;
+import java.util.Objects;
 
 /** Visual placement and references to the real simulation nodes. */
 final class CircuitGate {
-    enum Kind {INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT }
-    static final int WIDTH = 110, HEIGHT = 76;
+    enum Kind { INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT, CUSTOM }
+    static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 13);
+    private static final FontRenderContext METRICS = new FontRenderContext(null, true, true);
+    private static int inputTerminalNodeCount;
+    private static int outputTerminalNodeCount;
+
     final Kind kind;
+    final GateDefinition definition;
     final Node[] inputs;
-    final Node output;
+    final Node[] outputs;
+    final int width, height;
     int x, y;
 
-    private static int inputTerminalNodeCount = 0;
-    private static int outputTerminalNodeCount = 0;
-
-    private CircuitGate(Kind kind, Gate gate, Node output, int x, int y) {
+    CircuitGate(Kind kind, CircuitDefinition custom, int x, int y) {
         this.kind = kind;
-        this.inputs = gate.getInputNodes();
-        this.output = output;
         this.x = x;
         this.y = y;
-    }
-
-    private CircuitGate(Kind kind, Node[] inputs, Node output, int x, int y) {
-        this.kind = kind;
-        this.inputs = inputs;
-        this.output = output;
-        this.x = x;
-        this.y = y;
-    }
-
-    static CircuitGate create(Kind kind, int x, int y) {
-
-        switch (kind){
-            case INPUT_TERMINAL_NODE: {
-                InputTerminalNode node = new InputTerminalNode();
-                node.setName("Input Terminal " + inputTerminalNodeCount++);
-                return new CircuitGate(
-                        kind,
-                        new Node[]{node},
-                        node,
-                        x,
-                        y
-                );
-            }
-            case OUTPUT_TERMINAL_NODE: {
-                OutputTerminalNode node = new OutputTerminalNode();
-                node.setName("Output Terminal " + outputTerminalNodeCount++);
-                return new CircuitGate(
-                        kind,
-                        new Node[]{node},
-                        node,
-                        x,
-                        y
-                );
-            }
-
-            case NOT: {
-                NotGate gate = new NotGate();
-                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
-            }
-            case AND: {
-                AndGate gate = new AndGate();
-                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
-            }
-            case OR: {
-                OrGate gate = new OrGate();
-                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
-            }
-            case XOR: {
-                XorGate gate = new XorGate();
-                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
-            }
-            case NAND: {
-                NandGate gate = new NandGate();
-                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
-            }
-            case NOR: {
-                NorGate gate = new NorGate();
-                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
-            }
-            case XNOR: {
-                XnorGate gate = new XnorGate();
-                return new CircuitGate(kind, gate, gate.getOutputNode(0), x, y);
-            }
+        if (kind == Kind.INPUT_TERMINAL_NODE) {
+            InputTerminalNode node = new InputTerminalNode();
+            node.setName("Input Terminal " + inputTerminalNodeCount++);
+            inputs = new Node[0];
+            outputs = new Node[]{node};
+            definition = null;
+        } else if (kind == Kind.OUTPUT_TERMINAL_NODE) {
+            OutputTerminalNode node = new OutputTerminalNode();
+            node.setName("Output Terminal " + outputTerminalNodeCount++);
+            inputs = new Node[]{node};
+            outputs = new Node[0];
+            definition = null;
+        } else {
+            definition = kind == Kind.CUSTOM ? Objects.requireNonNull(custom)
+                    : GateDefinition.Basic.valueOf(kind.name());
+            Gate gate = definition.instantiate();
+            inputs = gate.getInputNodes();
+            outputs = new Node[gate.getOutputNodeCount()];
+            for (int i = 0; i < outputs.length; i++) outputs[i] = gate.getOutputNode(i);
         }
-        return null;
+        if (definition instanceof CircuitDefinition circuit) {
+            width = Math.max(140, Math.max(textWidth(circuit.name()) + 44,
+                    widest(circuit.inputs()) + widest(circuit.outputs()) + 80));
+            height = 40 + 32 * Math.max(1, Math.max(inputs.length, outputs.length));
+        } else {
+            width = 110;
+            height = 76;
+        }
     }
 
-    Rectangle bounds() { return new Rectangle(x, y, WIDTH, HEIGHT); }
-    Point inputPoint(int index) {
-        if (index < 0 || index >= inputs.length) {
-            throw new IndexOutOfBoundsException(index);
-        }
-
-        if (inputs.length == 1) {
-            return new Point(x, y + HEIGHT / 2);
-        }
-
-        int spacing = (HEIGHT - 16) / inputs.length;
-
-        return new Point(
-                x,
-                y + 8 + spacing / 2 + index * spacing
-        );
+    private static int widest(List<String> names) {
+        return names.stream().mapToInt(CircuitGate::textWidth).max().orElse(0);
     }
-    Point outputPoint() { return new Point(x + WIDTH, y + HEIGHT / 2); }
+
+    private static int textWidth(String text) {
+        return (int) Math.ceil(LABEL.getStringBounds(text, METRICS).getWidth());
+    }
+
+    Rectangle bounds() { return new Rectangle(x, y, width, height); }
+
+    private int pinY(int index, int count) {
+        Objects.checkIndex(index, count);
+        int top = kind == Kind.CUSTOM ? 32 : 8;
+        return y + top + (2 * index + 1) * (height - top - 8) / (2 * count);
+    }
+
+    Point inputPoint(int index) { return new Point(x, pinY(index, inputs.length)); }
+    Point outputPoint(int index) { return new Point(x + width, pinY(index, outputs.length)); }
 }

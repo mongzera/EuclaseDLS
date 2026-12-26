@@ -1,6 +1,7 @@
 package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.sim.nodes.State;
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 
 import java.awt.Point;
 import java.util.*;
@@ -9,6 +10,7 @@ final class CircuitClipboard {
 
     private record GateSnapshot(
             CircuitGate.Kind kind,
+            CircuitDefinition custom,
             int x,
             int y,
             byte[] inputStates,
@@ -17,6 +19,7 @@ final class CircuitClipboard {
 
     private record WireSnapshot(
             int sourceIndex,
+            int sourceOutput,
             int targetIndex,
             int targetInput
     ) {}
@@ -64,11 +67,11 @@ final class CircuitClipboard {
             minY = Math.min(minY, gate.y);
 
             maxX = Math.max(
-                    maxX, gate.x + CircuitGate.WIDTH
+                    maxX, gate.x + gate.width
             );
 
             maxY = Math.max(
-                    maxY, gate.y + CircuitGate.HEIGHT
+                    maxY, gate.y + gate.height
             );
         }
 
@@ -93,11 +96,12 @@ final class CircuitClipboard {
 
             gates.add(new GateSnapshot(
                     gate.kind,
+                    gate.definition instanceof CircuitDefinition custom ? custom : null,
                     gate.x - minX,
                     gate.y - minY,
                     inputStates,
                     gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE
-                            ? gate.output.getState()
+                            ? gate.outputs[0].getState()
                             : State.OFF
             ));
         }
@@ -114,6 +118,7 @@ final class CircuitClipboard {
 
             wires.add(new WireSnapshot(
                     source,
+                    wire.output,
                     target,
                     wire.input
             ));
@@ -150,6 +155,7 @@ final class CircuitClipboard {
 
             CircuitGate gate = doc.add(
                     snapshot.kind(),
+                    snapshot.custom(),
                     x + snapshot.x(),
                     y + snapshot.y()
             );
@@ -165,7 +171,7 @@ final class CircuitClipboard {
             // Restore external terminal state
             if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
 
-                gate.output.setState(
+                gate.outputs[0].setState(
                         snapshot.terminalState()
                 );
             }
@@ -178,6 +184,7 @@ final class CircuitClipboard {
 
             doc.connect(
                     created.get(wire.sourceIndex()),
+                    wire.sourceOutput(),
                     created.get(wire.targetIndex()),
                     wire.targetInput()
             );

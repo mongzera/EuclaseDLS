@@ -79,6 +79,7 @@ public final class GatePalette extends JPanel {
                 action
         );
 
+        slot.setToolTipText(name);
         slots.add(slot);
         slots.revalidate();
         slots.repaint();
@@ -201,10 +202,16 @@ public final class GatePalette extends JPanel {
 
                 FontMetrics fm = g.getFontMetrics();
 
-                int textX = (width - fm.stringWidth(name)) / 2;
+                String label = name;
+                if (fm.stringWidth(label) > width - 8) {
+                    int end = label.length();
+                    while (end > 0 && fm.stringWidth(label.substring(0, end) + "...") > width - 8) end--;
+                    label = label.substring(0, end) + "...";
+                }
+                int textX = (width - fm.stringWidth(label)) / 2;
                 int textY = height - 11;
 
-                g.drawString(name, textX, textY);
+                g.drawString(label, textX, textY);
 
             } finally {
                 g.dispose();

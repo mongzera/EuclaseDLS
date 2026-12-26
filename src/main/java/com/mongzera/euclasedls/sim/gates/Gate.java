@@ -11,6 +11,12 @@ public abstract class Gate implements NodeStateChangeListener {
     protected OutputNode[] outputNodes;
 
     public Gate(int nInputNode, int nOutputNode){
+        this(nInputNode, nOutputNode, true);
+    }
+
+    // Registration immediately invokes onStateChange. Composite gates defer it
+    // until their internal terminals are ready.
+    protected Gate(int nInputNode, int nOutputNode, boolean listenImmediately) {
         this.inputNodes = new InputNode[nInputNode];
         this.outputNodes = new OutputNode[nOutputNode];
 
@@ -25,13 +31,11 @@ public abstract class Gate implements NodeStateChangeListener {
 
         }
 
-        // set callback once all input nodes are initialized
-        for(int i = 0; i < nInputNode; i++){
-            this.inputNodes[i].addNodeStateListener(this);
-        }
+        if (listenImmediately) listenToInputs();
+    }
 
-
-
+    protected final void listenToInputs() {
+        for (InputNode input : inputNodes) input.addNodeStateListener(this);
     }
 
     public Node[] getInputNodes() { return inputNodes; }

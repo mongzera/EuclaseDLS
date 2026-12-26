@@ -25,11 +25,9 @@ public abstract class Node {
 
     public void setState(byte state){
 
-        // ignore if previous state is the same for the new state
-        if(this.state == state) return;
-
-        // normalize state
-        this.state = (byte) (state == 0 ? 0 : 1);
+        state = state == 0 ? State.OFF : State.ON;
+        if (this.state == state) return;
+        this.state = state;
 
         if(!nodeStateChangeListeners.isEmpty()){
             for(NodeStateChangeListener listener : nodeStateChangeListeners){

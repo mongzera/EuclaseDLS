@@ -1,5 +1,9 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import com.mongzera.euclasedls.sim.circuit.TerminalNode;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -41,6 +45,9 @@ public final class CircuitEditor {
 
         GatePalette palette = createPalette(canvas);
 
+        toolbar.add(button("Create Component", () ->
+                createComponent(canvas, document, palette, status)));
+
         JScrollPane scroll = new JScrollPane(canvas);
 
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -65,6 +72,53 @@ public final class CircuitEditor {
     // --------------------------------------------------
     // Component palette
     // --------------------------------------------------
+
+    private static void createComponent(CircuitCanvas canvas, CircuitDocument document,
+                                        GatePalette palette, JLabel status) {
+        JPanel fields = new JPanel(new GridLayout(0, 2, 8, 6));
+        JTextField name = new JTextField(18);
+        fields.add(new JLabel("Component name"));
+        fields.add(name);
+        Map<TerminalNode, JTextField> labels = new LinkedHashMap<>();
+        int inputs = 0, outputs = 0;
+        for (CircuitGate gate : document.gates()) {
+            TerminalNode terminal;
+            if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
+                terminal = (TerminalNode) gate.outputs[0];
+                fields.add(new JLabel("Input " + (++inputs)));
+            } else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE) {
+                terminal = (TerminalNode) gate.inputs[0];
+                fields.add(new JLabel("Output " + (++outputs)));
+            } else continue;
+            JTextField label = new JTextField(terminal.getName());
+            fields.add(label);
+            labels.put(terminal, label);
+        }
+
+        JScrollPane form = new JScrollPane(fields);
+        form.setPreferredSize(new Dimension(450, Math.min(360, fields.getPreferredSize().height + 8)));
+        Object[] message = {"Add the entire canvas to this session's palette.",
+                "Unwired inputs start at 0. Switch states are temporary.", form};
+        while (JOptionPane.showConfirmDialog(canvas, message, "Create Component",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            if (name.getText().isBlank() || labels.values().stream().anyMatch(f -> f.getText().isBlank())) {
+                JOptionPane.showMessageDialog(canvas, "Enter a name for the component and each terminal.");
+                continue;
+            }
+            try {
+                CircuitDefinition definition = document.toDefinition(name.getText().strip(),
+                        terminal -> labels.get(terminal).getText().strip());
+                labels.forEach((terminal, field) -> terminal.setName(field.getText().strip()));
+                palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
+                status.setText(definition.name() + " added to the palette for this session.");
+                canvas.repaint();
+            } catch (IllegalArgumentException error) {
+                JOptionPane.showMessageDialog(canvas, error.getMessage(), "Cannot create component",
+                        JOptionPane.WARNING_MESSAGE);
+            }
+            return;
+        }
+    }
 
     private static GatePalette createPalette(
             CircuitCanvas canvas) {

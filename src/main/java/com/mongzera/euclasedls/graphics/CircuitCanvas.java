@@ -2,6 +2,7 @@ package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
 
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
@@ -80,6 +81,10 @@ public class CircuitCanvas extends JPanel {
 
     void addGate(CircuitGate.Kind kind) {
         controller.addGate(kind);
+    }
+
+    void addCircuit(CircuitDefinition definition) {
+        controller.addGate(CircuitGate.Kind.CUSTOM, definition);
     }
 
     void deleteSelection() {
@@ -203,10 +208,10 @@ public class CircuitCanvas extends JPanel {
 
             CircuitPainter.wire(
                     g,
-                    wire.source.outputPoint(),
+                    wire.source.outputPoint(wire.output),
                     wire.target.inputPoint(wire.input),
                     CircuitPainter.signal(
-                            wire.source.output.getState()
+                            wire.source.outputs[wire.output].getState()
                     )
             );
         }
@@ -217,7 +222,7 @@ public class CircuitCanvas extends JPanel {
 
             CircuitPainter.wire(
                     g,
-                    source.outputPoint(),
+                    source.outputPoint(controller.getWireOutput()),
                     controller.getMouse(),
                     CircuitPainter.ACCENT
             );

@@ -1,6 +1,7 @@
 package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.sim.circuit.TerminalNode;
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import com.mongzera.euclasedls.sim.nodes.State;
 
 import java.awt.*;
@@ -62,7 +63,7 @@ final class CircuitPainter {
             d.translate(gate.x, gate.y);
 
             if (selected) {
-                drawSelection(d);
+                drawSelection(d, gate);
             }
 
             if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
@@ -74,8 +75,12 @@ final class CircuitPainter {
             }
 
             drawLeads(d, gate);
-            drawGateSymbol(d, gate, selected);
-            drawGateLabel(d, gate);
+            if (gate.definition instanceof CircuitDefinition circuit) {
+                drawCircuit(d, gate, circuit, selected);
+            } else {
+                drawGateSymbol(d, gate, selected);
+                drawGateLabel(d, gate);
+            }
             drawPins(d, gate, doc);
 
         } finally {
@@ -90,8 +95,8 @@ final class CircuitPainter {
 
         Rectangle bounds = new Rectangle(
                 0, 0,
-                CircuitGate.WIDTH,
-                CircuitGate.HEIGHT
+                gate.width,
+                gate.height
         );
 
         Color outline = selected ? ACCENT : LOW;
@@ -130,14 +135,14 @@ final class CircuitPainter {
     // Component decorations
     // --------------------------------------------------
 
-    private static void drawSelection(Graphics2D g) {
+    private static void drawSelection(Graphics2D g, CircuitGate gate) {
         g.setColor(ACCENT);
         g.setStroke(new BasicStroke(1.5f));
 
         g.drawRoundRect(
                 -8, -7,
-                CircuitGate.WIDTH + 16,
-                CircuitGate.HEIGHT + 14,
+                gate.width + 16,
+                gate.height + 14,
                 14, 14
         );
     }
@@ -154,10 +159,10 @@ final class CircuitPainter {
 
         FontMetrics fm = g.getFontMetrics();
 
-        int x = CircuitGate.WIDTH / 2
+        int x = gate.width / 2
                 - fm.stringWidth(name) / 2;
 
-        int y = CircuitGate.HEIGHT / 2
+        int y = gate.height / 2
                 + (fm.getAscent() - fm.getDescent()) / 2;
 
         g.drawString(name, x, y);
@@ -177,15 +182,30 @@ final class CircuitPainter {
             g.drawLine(0, y, 35, y);
         }
 
-        Point output = gate.outputPoint();
-        int outputY = output.y - gate.y;
+        for (int i = 0; i < gate.outputs.length; i++) {
+            int y = gate.outputPoint(i).y - gate.y;
+            g.setColor(signal(gate.outputs[i].getState()));
+            g.drawLine(gate.width - 28, y, gate.width, y);
+        }
+    }
 
-        g.setColor(signal(gate.output.getState()));
-
-        g.drawLine(
-                82, outputY,
-                CircuitGate.WIDTH, outputY
-        );
+    private static void drawCircuit(Graphics2D g, CircuitGate gate, CircuitDefinition circuit, boolean selected) {
+        g.setColor(FILL);
+        g.fillRoundRect(12, 0, gate.width - 24, gate.height, 12, 12);
+        g.setColor(selected ? ACCENT : LOW);
+        g.drawRoundRect(12, 0, gate.width - 24, gate.height, 12, 12);
+        g.drawLine(12, 29, gate.width - 12, 29);
+        g.setFont(CircuitGate.LABEL);
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(TEXT);
+        g.drawString(circuit.name(), (gate.width - fm.stringWidth(circuit.name())) / 2, 20);
+        for (int i = 0; i < gate.inputs.length; i++) {
+            g.drawString(circuit.inputs().get(i), 23, gate.inputPoint(i).y - gate.y + 5);
+        }
+        for (int i = 0; i < gate.outputs.length; i++) {
+            String name = circuit.outputs().get(i);
+            g.drawString(name, gate.width - 23 - fm.stringWidth(name), gate.outputPoint(i).y - gate.y + 5);
+        }
     }
 
     private static void drawPins(
@@ -217,15 +237,9 @@ final class CircuitPainter {
             }
         }
 
-        Point p = gate.outputPoint();
-
-        pin(
-                g,
-                p.x - gate.x,
-                p.y - gate.y,
-                gate.output.getState(),
-                false
-        );
+        for (int i = 0; i < gate.outputs.length; i++) {
+            pin(g, gate.width, gate.outputPoint(i).y - gate.y, gate.outputs[i].getState(), false);
+        }
     }
 
     // --------------------------------------------------
@@ -253,7 +267,7 @@ final class CircuitPainter {
 
     private static void drawInput(Graphics2D g, CircuitGate gate) {
 
-        byte state = gate.output.getState();
+        byte state = gate.outputs[0].getState();
         boolean high = state == State.ON;
 
         Color color = high ? HIGH : LOW;
@@ -279,7 +293,7 @@ final class CircuitPainter {
         pin(g, 110, 38, state, false);
 
         // Terminal name
-        drawTerminalName(g, (TerminalNode) gate.output, 40, 8);
+        drawTerminalName(g, (TerminalNode) gate.outputs[0], 40, 8);
     }
 
     private static void drawOutput(Graphics2D g, CircuitGate gate) {

@@ -106,19 +106,21 @@ final class CircuitSelection {
         int maxDy = Integer.MAX_VALUE;
 
         // Calculate movement limits for the entire group
-        for (Point origin : dragOrigins.values()) {
+        for (var entry : dragOrigins.entrySet()) {
+            CircuitGate gate = entry.getKey();
+            Point origin = entry.getValue();
 
             minDx = Math.max(minDx, 30 - origin.x);
             minDy = Math.max(minDy, 15 - origin.y);
 
             maxDx = Math.min(
                     maxDx,
-                    worldWidth - CircuitGate.WIDTH - 20 - origin.x
+                    worldWidth - gate.width - 20 - origin.x
             );
 
             maxDy = Math.min(
                     maxDy,
-                    worldHeight - CircuitGate.HEIGHT - 14 - origin.y
+                    worldHeight - gate.height - 14 - origin.y
             );
         }
 

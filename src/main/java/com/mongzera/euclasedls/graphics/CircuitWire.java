@@ -4,10 +4,11 @@ package com.mongzera.euclasedls.graphics;
 final class CircuitWire {
     final CircuitGate source;
     final CircuitGate target;
-    final int input;
+    final int output, input;
 
-    CircuitWire(CircuitGate source, CircuitGate target, int input) {
+    CircuitWire(CircuitGate source, int output, CircuitGate target, int input) {
         this.source = source;
+        this.output = output;
         this.target = target;
         this.input = input;
     }

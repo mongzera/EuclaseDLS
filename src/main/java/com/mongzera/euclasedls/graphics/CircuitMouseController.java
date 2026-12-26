@@ -2,6 +2,7 @@ package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
 import com.mongzera.euclasedls.sim.nodes.State;
+import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 
 import javax.swing.*;
 import java.awt.*;
@@ -21,6 +22,9 @@ public class CircuitMouseController extends MouseAdapter {
     private final CircuitClipboard clipboard = new CircuitClipboard();
 
     private CircuitGate wireSource;
+    private int wireOutput;
+
+    int getWireOutput() { return wireOutput; }
 
     private Point mouse = new Point();
 
@@ -285,16 +289,14 @@ public class CircuitMouseController extends MouseAdapter {
                 return true;
             }
 
-            if (mouse.distance(gate.outputPoint()) <= 13 &&
-                    SwingUtilities.isLeftMouseButton(e)) {
-
-                wireSource = gate;
-
-                status.accept(
-                        "Select an unconnected input."
-                );
-
-                return true;
+            if (SwingUtilities.isLeftMouseButton(e)) {
+                for (int i = 0; i < gate.outputs.length; i++) {
+                    if (mouse.distance(gate.outputPoint(i)) > 13) continue;
+                    wireSource = gate;
+                    wireOutput = i;
+                    status.accept("Select an unconnected input.");
+                    return true;
+                }
             }
         }
 
@@ -308,7 +310,7 @@ public class CircuitMouseController extends MouseAdapter {
         if (wireSource != null) {
 
             status.accept(
-                    doc.connect(wireSource, gate, index)
+                    doc.connect(wireSource, wireOutput, gate, index)
             );
 
             wireSource = null;
@@ -359,7 +361,7 @@ public class CircuitMouseController extends MouseAdapter {
 
                 if (switchBounds.contains(mouse)) {
 
-                    gate.output.toggle();
+                    gate.outputs[0].toggle();
 
                     status.accept("Input toggled.");
 
@@ -411,13 +413,13 @@ public class CircuitMouseController extends MouseAdapter {
         gate.x = Math.max(30, Math.min(
                 x,
                 viewport.getWorldWidth()
-                        - CircuitGate.WIDTH - 20
+                        - gate.width - 20
         ));
 
         gate.y = Math.max(15, Math.min(
                 y,
                 viewport.getWorldHeight()
-                        - CircuitGate.HEIGHT - 14
+                        - gate.height - 14
         ));
     }
 
@@ -445,6 +447,10 @@ public class CircuitMouseController extends MouseAdapter {
 
     public void addGate(CircuitGate.Kind kind) {
 
+        addGate(kind, null);
+    }
+
+    void addGate(CircuitGate.Kind kind, CircuitDefinition custom) {
         Rectangle visible = canvas.getVisibleRect();
 
         Point center = viewport.toWorld(new Point(
@@ -455,15 +461,15 @@ public class CircuitMouseController extends MouseAdapter {
         int offset = (doc.gates().size() % 6) * 12;
 
         CircuitGate gate = doc.add(
-                kind,
+                kind, custom,
                 center.x,
                 center.y
         );
 
         moveGate(
                 gate,
-                center.x - CircuitGate.WIDTH / 2 + offset,
-                center.y - CircuitGate.HEIGHT / 2 + offset
+                center.x - gate.width / 2 + offset,
+                center.y - gate.height / 2 + offset
         );
 
         selection.endGesture();
