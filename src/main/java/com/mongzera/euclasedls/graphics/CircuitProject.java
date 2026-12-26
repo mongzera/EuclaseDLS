@@ -4,6 +4,7 @@ import com.google.gson.*;
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport.View;
 import com.mongzera.euclasedls.persistence.CircuitJson;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import com.mongzera.euclasedls.sim.circuit.Bus;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -19,7 +20,7 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
             .setPrettyPrinting().create();
 
     record Placement(CircuitGate.Kind kind, Integer x, Integer y, String name,
-                     CircuitDefinition custom, List<Byte> inputs, Byte switchState, int turns) {}
+                     CircuitDefinition custom, List<Byte> inputs, Byte switchState, int turns, int bits, long word) {}
 
     record Wire(Integer source, Integer output, Integer target, Integer input) {}
 
@@ -40,13 +41,14 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
             List<Byte> inputs = new ArrayList<>();
             for (int i = 0; i < gate.inputs.length; i++) {
                 // Driven values are recomputed when the wires are restored.
-                inputs.add(doc.connected(gate, i) ? (byte) 0 : gate.inputs[i].getState());
+                inputs.add(doc.connected(gate, gate.inputPort(i)) ? (byte) 0 : gate.inputs[i].getState());
             }
             gates.add(new Placement(gate.kind, gate.x, gate.y,
                     gate.label(),
                     gate.definition instanceof CircuitDefinition custom ? custom : null,
                     List.copyOf(inputs), gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE
-                            ? gate.outputs[0].getState() : null, gate.turns));
+                            ? gate.outputs[0].getState() : null, gate.turns, gate.bits,
+                    gate.kind == CircuitGate.Kind.BUS_INPUT ? Bus.read(gate.outputs, 0, gate.bits) : 0));
         }
         for (CircuitWire wire : doc.wires()) {
             wires.add(new Wire(index.get(wire.source), wire.output, index.get(wire.target), wire.input));
@@ -66,12 +68,13 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
                     (part.kind == CircuitGate.Kind.CUSTOM) != (part.custom != null)) {
                 throw new IllegalArgumentException("Invalid placement");
             }
-            CircuitGate gate = doc.add(part.kind, part.custom, part.x, part.y);
+            CircuitGate gate = doc.add(part.kind, part.custom, part.x, part.y, part.bits);
             gate.turns = Math.floorMod(part.turns, 4);
             if (gate.label() != null) {
                 if (part.name == null || part.name.isBlank()) throw new IllegalArgumentException("Missing terminal name");
                 gate.setLabel(part.name);
             }
+            if (part.kind == CircuitGate.Kind.BUS_INPUT) Bus.write(gate.outputs, 0, gate.bits, part.word);
             if (part.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
                 gate.outputs[0].setState(binary(part.switchState));
             }

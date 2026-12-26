@@ -33,7 +33,7 @@ class DeviceTest {
         SwingUtilities.invokeAndWait(() -> {
             CircuitCanvas canvas = new CircuitCanvas(doc, message -> {});
             canvas.setSize(850, 500);
-            assertEquals(15 + StandardCircuits.ALL.size(), CircuitEditor.createPalette(canvas).getSlotCount());
+            assertEquals(22 + StandardCircuits.ALL.size(), CircuitEditor.createPalette(canvas).getSlotCount());
             var before = canvas.snapshot();
             canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, 0, 70, 78, 1, false, 1));
             assertEquals(1, led.inputs[0].getState());

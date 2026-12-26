@@ -51,6 +51,10 @@ public final class CircuitJson {
         result.addProperty("name", definition.name());
         result.add("inputs", JSON.toJsonTree(definition.inputs()));
         result.add("outputs", JSON.toJsonTree(definition.outputs()));
+        if (definition.inputWidths().size() != definition.inputs().size())
+            result.add("inputWidths", JSON.toJsonTree(definition.inputWidths()));
+        if (definition.outputWidths().size() != definition.outputs().size())
+            result.add("outputWidths", JSON.toJsonTree(definition.outputWidths()));
         JsonArray parts = new JsonArray();
         new TreeMap<>(definition.components()).forEach((id, gate) -> {
             JsonObject part = new JsonObject();
@@ -94,7 +98,19 @@ public final class CircuitJson {
         if (outputs.isEmpty() || driven.size() != outputs.size()) {
             throw new IllegalArgumentException(name + " needs connected output terminals");
         }
-        return new CircuitDefinition(name, inputs, outputs, components, connections);
+        return new CircuitDefinition(name, inputs, outputs, components, connections,
+                widths(data, "inputWidths", inputs.size()), widths(data, "outputWidths", outputs.size()));
+    }
+
+    private static List<Integer> widths(JsonObject data, String key, int count) {
+        if (!data.has(key)) return Collections.nCopies(count, 1);
+        List<Integer> widths = new ArrayList<>();
+        for (JsonElement item : field(data, key).getAsJsonArray()) {
+            if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isNumber())
+                throw new IllegalArgumentException("Invalid " + key);
+            widths.add(Integer.parseInt(item.getAsString()));
+        }
+        return widths;
     }
 
     private static List<String> labels(JsonObject data, String key) {

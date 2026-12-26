@@ -2,6 +2,7 @@ package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport.View;
 
+import com.mongzera.euclasedls.sim.circuit.Bus;
 import java.awt.Rectangle;
 import java.util.List;
 import java.util.function.Consumer;
@@ -33,7 +34,8 @@ final class CircuitExamples {
             new Example("Full Adder", CircuitExamples::fullAdder),
             new Example("Half Subtractor", CircuitExamples::halfSubtractor),
             new Example("2-to-1 Multiplexer", CircuitExamples::multiplexer),
-            new Example("1-to-2 Demultiplexer", CircuitExamples::demultiplexer));
+            new Example("1-to-2 Demultiplexer", CircuitExamples::demultiplexer),
+            new Example("4-bit Bus", CircuitExamples::bus));
 
     private final CircuitDocument doc = new CircuitDocument();
 
@@ -51,6 +53,22 @@ final class CircuitExamples {
 
     private void output(String name, int x, int y, CircuitGate source) {
         gate(OUTPUT_TERMINAL_NODE, x, y, source).terminal().setName(name);
+    }
+
+    private void bus() {
+        var input = doc.add(BUS_INPUT, null, 40, 165, 4);
+        input.setLabel("Data");
+        Bus.write(input.outputs, 0, 4, 10);
+        var split = doc.add(CUSTOM, Bus.adapter(4, true), 300, 120);
+        var combine = doc.add(CUSTOM, Bus.adapter(4, false), 590, 120);
+        doc.connect(input, split, 0);
+        for (int bit = 0; bit < 4; bit++) doc.connect(split, bit, combine, bit);
+        var result = doc.add(BUS_OUTPUT, null, 905, 25, 4);
+        result.setLabel("Result");
+        doc.connect(combine, result, 0);
+        doc.connect(combine, doc.add(BINARY, null, 905, 140, 4), 0);
+        doc.connect(combine, doc.add(DECIMAL, null, 905, 255, 4), 0);
+        doc.connect(combine, doc.add(HEX, null, 905, 370, 4), 0);
     }
 
     private void inverter() {

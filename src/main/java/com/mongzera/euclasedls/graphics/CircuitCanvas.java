@@ -3,6 +3,7 @@ package com.mongzera.euclasedls.graphics;
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
 
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import com.mongzera.euclasedls.sim.circuit.Bus;
 import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayDeque;
@@ -143,7 +144,18 @@ public class CircuitCanvas extends JPanel {
         controller.addGate(kind);
     }
 
+    private boolean groupPorts;
+
+    void addBus(CircuitGate.Kind kind, int bits) {
+        controller.place(kind, null, null, bits);
+    }
+
+    void addAdapter(int bits, boolean split) {
+        controller.addGate(CircuitGate.Kind.CUSTOM, Bus.adapter(bits, split));
+    }
+
     void addCircuit(CircuitDefinition definition) {
+        if (groupPorts) definition = Bus.grouped(definition);
         controller.addGate(CircuitGate.Kind.CUSTOM, definition);
     }
 
@@ -233,12 +245,22 @@ public class CircuitCanvas extends JPanel {
         snap.setAccelerator(KeyStroke.getKeyStroke("ctrl G"));
         snap.addActionListener(e -> controller.snap = snap.isSelected());
         edit.add(snap);
+        JCheckBoxMenuItem group = new JCheckBoxMenuItem("Group numbered pins on placement");
+        group.addActionListener(event -> groupPorts = group.isSelected());
+        edit.add(group);
 
         JMenu view = bar.add(new JMenu("View"));
         command(view, "Zoom to fit", "ctrl 0", controller::fit);
         view.add("Reset view (Home)").addActionListener(event -> controller.resetView());
         JMenu help = bar.add(new JMenu("Help"));
         help.add("Component guide").addActionListener(event -> JOptionPane.showMessageDialog(this, """
+                Buses          Choose 2-32 bits at placement. Bit 0 is first.
+                Bus input      Click the value to enter decimal, 0b binary, or 0x hex.
+                Bus output     Exposes a bus on a reusable component.
+                Displays       BIN, DEC and HEX show unsigned values.
+                Splitter       Bus to individual bits. Combiner reverses this.
+                Edit menu      Group numbered pins when placing components (A0, A1, ...).
+
                 Push Button    Hold to drive HIGH. Release to return to LOW.
                 LED            Lights when the input is HIGH.
                 7-Segment      Active HIGH. Pins a-f run clockwise from the top; g is the middle.
@@ -395,11 +417,13 @@ public class CircuitCanvas extends JPanel {
             path.moveTo(points.getFirst().x, points.getFirst().y);
             for (Point point : points) path.lineTo(point.x, point.y);
             boolean selected = controller.selectedWire == wire;
-            g.setColor(selected ? CircuitPainter.ACCENT : CircuitPainter.signal(wire.source.outputs[wire.output].getState()));
-            g.setStroke(new BasicStroke(selected ? 5f : 2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            boolean bus = wire.source.outputWidth(wire.output) > 1;
+            var pin = wire.source.outputs[wire.source.outputStart(wire.output)];
+            g.setColor(selected ? CircuitPainter.ACCENT : bus ? CircuitPainter.BUS : CircuitPainter.signal(pin.getState()));
+            g.setStroke(new BasicStroke(selected ? 7f : bus ? 5f : 2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(path);
             Point dot = wire.junction();
-            if (!junctions.add(wire.source.outputs[wire.output])) g.fillOval(dot.x - 5, dot.y - 5, 10, 10);
+            if (!junctions.add(pin)) g.fillOval(dot.x - 5, dot.y - 5, 10, 10);
         }
 
         CircuitGate source = controller.getWireSource();

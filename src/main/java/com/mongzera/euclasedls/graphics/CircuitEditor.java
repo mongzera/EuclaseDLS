@@ -121,7 +121,7 @@ public final class CircuitEditor {
             if (gate.isInputTerminal()) {
                 terminal = (TerminalNode) gate.outputs[0];
                 fields.add(new JLabel("Input " + (++inputs)));
-            } else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE) {
+            } else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE || gate.kind == CircuitGate.Kind.BUS_OUTPUT) {
                 terminal = (TerminalNode) gate.inputs[0];
                 fields.add(new JLabel("Output " + (++outputs)));
             } else continue;
@@ -201,6 +201,23 @@ public final class CircuitEditor {
             JOptionPane.showMessageDialog(canvas, error.getMessage(), "Cannot load component",
                     JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private static void busSlot(GatePalette palette, String label, String symbol,
+                                java.util.function.IntConsumer place) {
+        palette.addSlot(label, DevicePainter.sourceIcon(symbol, CircuitPainter.BUS), () -> {
+            JSpinner width = new JSpinner(new SpinnerNumberModel(8, 2, 32, 1));
+            while (JOptionPane.showConfirmDialog(palette, new Object[]{"Bit width (2-32)", width},
+                    label, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+                try {
+                    width.commitEdit();
+                    place.accept((Integer) width.getValue());
+                    break;
+                } catch (java.text.ParseException invalid) {
+                    JOptionPane.showMessageDialog(palette, "Enter a width from 2 to 32.");
+                }
+            }
+        });
     }
 
     static GatePalette createPalette(
@@ -290,6 +307,13 @@ public final class CircuitEditor {
         palette.addSlot("LED", DevicePainter::ledIcon, () -> canvas.addGate(CircuitGate.Kind.LED));
         palette.addSlot("7-Segment", DevicePainter::displayIcon,
                 () -> canvas.addGate(CircuitGate.Kind.SEVEN_SEGMENT));
+        busSlot(palette, "Bus Input", "IN", bits -> canvas.addBus(CircuitGate.Kind.BUS_INPUT, bits));
+        busSlot(palette, "Bus Output", "OUT", bits -> canvas.addBus(CircuitGate.Kind.BUS_OUTPUT, bits));
+        busSlot(palette, "Splitter", "1:N", bits -> canvas.addAdapter(bits, true));
+        busSlot(palette, "Combiner", "N:1", bits -> canvas.addAdapter(bits, false));
+        busSlot(palette, "Binary", "101", bits -> canvas.addBus(CircuitGate.Kind.BINARY, bits));
+        busSlot(palette, "Decimal", "123", bits -> canvas.addBus(CircuitGate.Kind.DECIMAL, bits));
+        busSlot(palette, "Hexadecimal", "0xF", bits -> canvas.addBus(CircuitGate.Kind.HEX, bits));
         for (CircuitDefinition definition : StandardCircuits.ALL) {
             palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
         }

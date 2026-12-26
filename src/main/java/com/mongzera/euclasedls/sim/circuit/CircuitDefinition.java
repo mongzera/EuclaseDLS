@@ -13,7 +13,24 @@ import java.util.Map;
  */
 public record CircuitDefinition(String name, List<String> inputs, List<String> outputs,
                                 Map<String, GateDefinition> components,
-                                List<Connection> connections) implements GateDefinition {
+                                List<Connection> connections, List<Integer> inputWidths,
+                                List<Integer> outputWidths) implements GateDefinition {
+    // Logical indices always address individual bits. Widths group consecutive bits into ports.
+    public CircuitDefinition(String name, List<String> inputs, List<String> outputs,
+                             Map<String, GateDefinition> components, List<Connection> connections) {
+        this(name, inputs, outputs, components, connections,
+                java.util.Collections.nCopies(inputs.size(), 1),
+                java.util.Collections.nCopies(outputs.size(), 1));
+    }
+
+    private static List<Integer> checkedWidths(List<Integer> widths, int count) {
+        if (widths.stream().anyMatch(width -> width < 1 || width > Bus.MAX_WIDTH) ||
+                widths.stream().mapToLong(Integer::longValue).sum() != count) {
+            throw new IllegalArgumentException("Port widths must cover every terminal exactly once");
+        }
+        return List.copyOf(widths);
+    }
+
     public static final String INPUT = "$input";
     public static final String OUTPUT = "$output";
 
@@ -22,6 +39,8 @@ public record CircuitDefinition(String name, List<String> inputs, List<String> o
 
     public CircuitDefinition {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Missing circuit name");
+        inputWidths = checkedWidths(inputWidths, inputs.size());
+        outputWidths = checkedWidths(outputWidths, outputs.size());
         inputs = List.copyOf(inputs);
         outputs = List.copyOf(outputs);
         components = Map.copyOf(components);

@@ -28,7 +28,11 @@ final class CircuitDocument {
     }
 
     CircuitGate add(CircuitGate.Kind kind, CircuitDefinition custom, int x, int y) {
-        CircuitGate gate = new CircuitGate(kind, custom, x, y);
+        return add(kind, custom, x, y, 0);
+    }
+
+    CircuitGate add(CircuitGate.Kind kind, CircuitDefinition custom, int x, int y, int bits) {
+        CircuitGate gate = new CircuitGate(kind, custom, x, y, bits);
         gates.add(gate);
         return gate;
     }
@@ -43,19 +47,23 @@ final class CircuitDocument {
 
     String connect(CircuitGate source, int output, CircuitGate target, int input) {
         if (!gates.contains(source) || !gates.contains(target)) return "Gate no longer exists.";
-        if (output < 0 || output >= source.outputs.length ||
-                input < 0 || input >= target.inputs.length) return "Invalid connection.";
+        if (output < 0 || output >= source.outputCount() ||
+                input < 0 || input >= target.inputCount()) return "Invalid connection.";
+        int width = source.outputWidth(output);
+        if (width != target.inputWidth(input))
+            return "Width mismatch: " + width + " bits to " + target.inputWidth(input) + " bits.";
         if (connected(target, input)) return "Disconnect this input first.";
         if (reachable(target, source, new HashSet<>())) return "Feedback loops are disabled for now.";
 
-        Node pin = source.outputs[output];
-        NodeLink net = nets.get(pin);
-        if (net == null) {
-            net = new NodeLink();
-            net.addNode(pin);
-            nets.put(pin, net);
+        for (int bit = 0; bit < width; bit++) {
+            Node pin = source.outputs[source.outputStart(output) + bit];
+            NodeLink net = nets.computeIfAbsent(pin, emitter -> {
+                NodeLink link = new NodeLink();
+                link.addNode(emitter);
+                return link;
+            });
+            net.addNode(target.inputs[target.inputStart(input) + bit]);
         }
-        net.addNode(target.inputs[input]);
         wires.add(new CircuitWire(source, output, target, input));
 
         return "Connected.";
@@ -73,15 +81,18 @@ final class CircuitDocument {
     void disconnect(CircuitGate target, int input) {
         for (CircuitWire wire : new ArrayList<>(wires)) {
             if (wire.target == target && wire.input == input) {
-                Node pin = wire.source.outputs[wire.output];
-                NodeLink net = nets.get(pin);
-                net.removeNode(target.inputs[input]);
                 wires.remove(wire);
-                if (wires.stream().noneMatch(w -> w.source.outputs[w.output] == pin)) {
-                    net.removeNode(pin);
-                    nets.remove(pin);
+                for (int bit = 0; bit < target.inputWidth(input); bit++) {
+                    Node pin = wire.source.outputs[wire.source.outputStart(wire.output) + bit];
+                    Node receiver = target.inputs[target.inputStart(input) + bit];
+                    NodeLink net = nets.get(pin);
+                    net.removeNode(receiver);
+                    if (net.getNodes().size() == 1) {
+                        net.removeNode(pin);
+                        nets.remove(pin);
+                    }
+                    receiver.setState(State.OFF);
                 }
-                target.inputs[input].setState(State.OFF);
                 return;
             }
         }
@@ -117,6 +128,7 @@ final class CircuitDocument {
     CircuitDefinition toDefinition(String name, Function<TerminalNode, String> labelFor) {
         List<String> inputs = new ArrayList<>();
         List<String> outputs = new ArrayList<>();
+        List<Integer> inputWidths = new ArrayList<>(), outputWidths = new ArrayList<>();
         Map<String, GateDefinition> components = new HashMap<>();
         Map<CircuitGate, String> ids = new IdentityHashMap<>();
         Map<CircuitGate, Integer> pins = new IdentityHashMap<>();
@@ -124,13 +136,15 @@ final class CircuitDocument {
             if (gate.kind == CircuitGate.Kind.NOTE || gate.isDisplay()) continue;
             if (gate.isInputTerminal()) {
                 pins.put(gate, inputs.size());
-                inputs.add(labelFor.apply((TerminalNode) gate.outputs[0]));
+                inputWidths.add(gate.outputWidth(0));
+                addLabels(inputs, labelFor.apply(gate.terminal()), gate.outputWidth(0));
                 ids.put(gate, CircuitDefinition.INPUT);
-            } else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE) {
+            } else if (gate.kind == CircuitGate.Kind.OUTPUT_TERMINAL_NODE || gate.kind == CircuitGate.Kind.BUS_OUTPUT) {
                 String label = labelFor.apply((TerminalNode) gate.inputs[0]);
                 if (!connected(gate, 0)) throw new IllegalArgumentException("Connect " + label + " first.");
                 pins.put(gate, outputs.size());
-                outputs.add(label);
+                outputWidths.add(gate.inputWidth(0));
+                addLabels(outputs, label, gate.inputWidth(0));
                 ids.put(gate, CircuitDefinition.OUTPUT);
             } else {
                 String id = "g" + components.size();
@@ -142,13 +156,21 @@ final class CircuitDocument {
         List<CircuitDefinition.Connection> connections = new ArrayList<>();
         for (CircuitWire wire : wires) {
             if (wire.target.isDisplay()) continue;
-            connections.add(new CircuitDefinition.Connection(
-                    ids.get(wire.source), pins.getOrDefault(wire.source, wire.output),
-                    ids.get(wire.target), pins.getOrDefault(wire.target, wire.input)));
+            int from = pins.getOrDefault(wire.source, wire.source.outputStart(wire.output));
+            int to = pins.getOrDefault(wire.target, wire.target.inputStart(wire.input));
+            for (int bit = 0; bit < wire.source.outputWidth(wire.output); bit++) {
+                connections.add(new CircuitDefinition.Connection(ids.get(wire.source), from + bit,
+                        ids.get(wire.target), to + bit));
+            }
         }
-        CircuitDefinition result = new CircuitDefinition(name, inputs, outputs, components, connections);
+        CircuitDefinition result = new CircuitDefinition(name, inputs, outputs, components, connections,
+                inputWidths, outputWidths);
         result.instantiate(); // Validate the complete graph before exposing it to the palette.
         return result;
+    }
+
+    private static void addLabels(List<String> labels, String name, int width) {
+        for (int bit = 0; bit < width; bit++) labels.add(width == 1 ? name : name + "[" + bit + "]");
     }
 
     void sample() {

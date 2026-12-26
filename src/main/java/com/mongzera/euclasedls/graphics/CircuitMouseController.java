@@ -1,7 +1,8 @@
 package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
-import com.mongzera.euclasedls.sim.nodes.State;
+import com.mongzera.euclasedls.sim.circuit.Bus;
+import com.mongzera.euclasedls.sim.nodes.Node;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 
 import javax.swing.*;
@@ -285,7 +286,7 @@ public class CircuitMouseController extends MouseAdapter {
 
             CircuitGate gate = gates.get(k);
 
-            for (int i = 0; i < gate.inputs.length; i++) {
+            for (int i = 0; i < gate.inputCount(); i++) {
 
                 if (mouse.distance(gate.inputPoint(i)) > 13) {
                     continue;
@@ -306,7 +307,7 @@ public class CircuitMouseController extends MouseAdapter {
             }
 
             if (SwingUtilities.isLeftMouseButton(e)) {
-                for (int i = 0; i < gate.outputs.length; i++) {
+                for (int i = 0; i < gate.outputCount(); i++) {
                     if (mouse.distance(gate.outputPoint(i)) > 13) continue;
                     wireSource = gate;
                     wireOutput = i;
@@ -333,14 +334,12 @@ public class CircuitMouseController extends MouseAdapter {
 
         } else if (!doc.connected(gate, index)) {
 
-            gate.inputs[index].setState(
-                    gate.inputs[index].getState() == State.ON
-                            ? State.OFF
-                            : State.ON
-            );
-
-            status.accept("Input toggled.");
-
+            if (gate.inputWidth(index) > 1) {
+                editWord(gate.inputs, gate.inputStart(index), gate.inputWidth(index));
+            } else {
+                gate.inputs[gate.inputStart(index)].toggle();
+                status.accept("Input toggled.");
+            }
         } else {
 
             status.accept(
@@ -353,6 +352,25 @@ public class CircuitMouseController extends MouseAdapter {
     // Component interactions
     // --------------------------------------------------
 
+    private void editWord(Node[] nodes, int start, int width) {
+        String value = Long.toString(Bus.read(nodes, start, width));
+        while (true) {
+            value = JOptionPane.showInputDialog(canvas,
+                    "Unsigned " + width + "-bit value (decimal, 0x hex, or 0b binary)", value);
+            if (value == null) return;
+            try {
+                value = value.strip().toLowerCase(java.util.Locale.ROOT);
+                int radix = value.startsWith("0x") ? 16 : value.startsWith("0b") ? 2 : 10;
+                long parsed = Long.parseLong(radix == 10 ? value : value.substring(2), radix);
+                Bus.write(nodes, start, width, parsed);
+                status.accept("Bus value: " + parsed);
+                return;
+            } catch (IllegalArgumentException error) {
+                JOptionPane.showMessageDialog(canvas, "Enter a value from 0 to " + ((1L << width) - 1));
+            }
+        }
+    }
+
     private void handleComponentPress(MouseEvent e) {
 
         List<CircuitGate> gates = doc.gates();
@@ -364,9 +382,14 @@ public class CircuitMouseController extends MouseAdapter {
 
             CircuitGate gate = gates.get(k);
 
+            if (!ctrl && !shift && gate.kind == CircuitGate.Kind.BUS_INPUT &&
+                    gate.worldBounds(new Rectangle(15, 24, gate.width - 30, 34)).contains(mouse)) {
+                editWord(gate.outputs, 0, gate.bits);
+                return;
+            }
             // Toggle terminals without affecting selection
             if (!ctrl && !shift &&
-                    gate.isInputTerminal()) {
+                    gate.isInputTerminal() && gate.bits == 0) {
 
                 Rectangle switchBounds = gate.worldBounds(new Rectangle(15, 15, 50, 46));
                 if (switchBounds.contains(mouse)) {
@@ -476,14 +499,14 @@ public class CircuitMouseController extends MouseAdapter {
     }
 
     void addGate(CircuitGate.Kind kind, CircuitDefinition custom) {
-        place(kind, custom, null);
+        place(kind, custom, null, 0);
     }
 
     void addNote(String text) {
-        place(CircuitGate.Kind.NOTE, null, text);
+        place(CircuitGate.Kind.NOTE, null, text, 0);
     }
 
-    private void place(CircuitGate.Kind kind, CircuitDefinition custom, String note) {
+    void place(CircuitGate.Kind kind, CircuitDefinition custom, String note, int bits) {
         canvas.finishRename(true);
         Rectangle visible = canvas.getVisibleRect();
 
@@ -497,7 +520,7 @@ public class CircuitMouseController extends MouseAdapter {
         CircuitGate gate = doc.add(
                 kind, custom,
                 center.x,
-                center.y
+                center.y, bits
         );
 
         if (note != null) gate.setLabel(note);

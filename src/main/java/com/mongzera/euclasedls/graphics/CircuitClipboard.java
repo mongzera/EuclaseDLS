@@ -2,6 +2,7 @@ package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.sim.nodes.State;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import com.mongzera.euclasedls.sim.circuit.Bus;
 
 import java.awt.Point;
 import java.util.*;
@@ -16,6 +17,7 @@ final class CircuitClipboard {
             byte[] inputStates,
             String label,
             int turns,
+            int bits, long word,
             byte terminalState
     ) {}
 
@@ -71,7 +73,7 @@ final class CircuitClipboard {
 
                 // Only preserve manually assigned inputs.
                 // Connected inputs will be resolved by wires.
-                inputStates[i] = doc.connected(gate, i)
+                inputStates[i] = doc.connected(gate, gate.inputPort(i))
                         ? State.OFF
                         : gate.inputs[i].getState();
             }
@@ -84,7 +86,8 @@ final class CircuitClipboard {
                     gate.x - minX,
                     gate.y - minY,
                     inputStates,
-                    gate.label(), gate.turns,
+                    gate.label(), gate.turns, gate.bits,
+                    gate.kind == CircuitGate.Kind.BUS_INPUT ? Bus.read(gate.outputs, 0, gate.bits) : 0,
                     gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE
                             ? gate.outputs[0].getState()
                             : State.OFF
@@ -123,7 +126,7 @@ final class CircuitClipboard {
                     snapshot.kind(),
                     snapshot.custom(),
                     position.x + snapshot.x(),
-                    position.y + snapshot.y()
+                    position.y + snapshot.y(), snapshot.bits()
             );
 
             // Restore manually assigned inputs
@@ -136,6 +139,8 @@ final class CircuitClipboard {
 
             gate.turns = snapshot.turns();
             if (snapshot.label() != null) gate.setLabel(snapshot.label());
+
+            if (gate.kind == CircuitGate.Kind.BUS_INPUT) Bus.write(gate.outputs, 0, gate.bits, snapshot.word());
 
             // Restore external terminal state
             if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {

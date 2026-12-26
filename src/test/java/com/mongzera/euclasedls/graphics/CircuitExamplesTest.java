@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CircuitExamplesTest {
     @Test
     void examplesFitSmallCanvasAndComputeExpectedOutputs() {
-        assertEquals(8, CircuitExamples.ALL.size());
+        assertEquals(9, CircuitExamples.ALL.size());
         for (var example : CircuitExamples.ALL) {
             var project = example.project(600, 320);
             var view = project.view();
@@ -32,6 +32,7 @@ class CircuitExamplesTest {
                 int a = bits & 1;
                 int b = (bits >> 1) & 1;
                 int expected = switch (example.name()) {
+                    case "4-bit Bus" -> bits;
                     case "NAND Inverter" -> 1 - a;
                     case "3-bit Parity" -> Integer.bitCount(bits) % 2;
                     case "Half Adder", "Full Adder" -> Integer.bitCount(bits);

@@ -11,6 +11,7 @@ final class CircuitPainter {
 
     static final Color BACKGROUND = new Color(32, 33, 36);
     static final Color GRID = new Color(58, 60, 64);
+    static final Color BUS = new Color(195, 151, 255);
     static final Color HIGH = new Color(65, 220, 156);
     static final Color LOW = new Color(137, 147, 160);
     static final Color ACCENT = new Color(107, 166, 255);
@@ -72,6 +73,12 @@ final class CircuitPainter {
                 d.setColor(new Color(255, 218, 137));
                 d.setFont(CircuitGate.LABEL);
                 d.drawString(gate.label(), 12, 21);
+                return;
+            }
+            if (gate.bits > 0) {
+                drawLeads(d, gate);
+                DevicePainter.drawWord(d, gate);
+                drawPins(d, gate, doc);
                 return;
             }
             if (gate.isInputTerminal()) {
@@ -187,16 +194,16 @@ final class CircuitPainter {
 
         g.setStroke(new BasicStroke(2f));
 
-        for (int i = 0; i < gate.inputs.length; i++) {
+        for (int i = 0; i < gate.inputCount(); i++) {
             int y = gate.inputY(i);
 
-            g.setColor(signal(gate.inputs[i].getState()));
+            g.setColor(gate.inputWidth(i) > 1 ? BUS : signal(gate.inputs[gate.inputStart(i)].getState()));
             g.drawLine(0, y, 35, y);
         }
 
-        for (int i = 0; i < gate.outputs.length; i++) {
+        for (int i = 0; i < gate.outputCount(); i++) {
             int y = gate.outputY(i);
-            g.setColor(signal(gate.outputs[i].getState()));
+            g.setColor(gate.outputWidth(i) > 1 ? BUS : signal(gate.outputs[gate.outputStart(i)].getState()));
             g.drawLine(gate.width - 28, y, gate.width, y);
         }
     }
@@ -211,11 +218,11 @@ final class CircuitPainter {
         FontMetrics fm = g.getFontMetrics();
         g.setColor(TEXT);
         g.drawString(circuit.name(), (gate.width - fm.stringWidth(circuit.name())) / 2, 20);
-        for (int i = 0; i < gate.inputs.length; i++) {
-            g.drawString(circuit.inputs().get(i), 23, gate.inputY(i) + 5);
+        for (int i = 0; i < gate.inputCount(); i++) {
+            g.drawString(gate.inputLabels().get(i), 23, gate.inputY(i) + 5);
         }
-        for (int i = 0; i < gate.outputs.length; i++) {
-            String name = circuit.outputs().get(i);
+        for (int i = 0; i < gate.outputCount(); i++) {
+            String name = gate.outputLabels().get(i);
             g.drawString(name, gate.width - 23 - fm.stringWidth(name), gate.outputY(i) + 5);
         }
     }
@@ -225,12 +232,21 @@ final class CircuitPainter {
             CircuitGate gate,
             CircuitDocument doc) {
 
-        for (int i = 0; i < gate.inputs.length; i++) {
+        for (int i = 0; i < gate.inputCount(); i++) {
 
             int y = gate.inputY(i);
 
             boolean connected = doc.connected(gate, i);
-            byte state = gate.inputs[i].getState();
+            if (gate.inputWidth(i) > 1) {
+                busPin(g, 0, y);
+                if (!connected && gate.bits == 0) {
+                    long value = com.mongzera.euclasedls.sim.circuit.Bus.read(gate.inputs, gate.inputStart(i), gate.inputWidth(i));
+                    String label = "0x" + Long.toHexString(value).toUpperCase(java.util.Locale.ROOT);
+                    g.drawString(label, -12 - g.getFontMetrics().stringWidth(label), y + 4);
+                }
+                continue;
+            }
+            byte state = gate.inputs[gate.inputStart(i)].getState();
 
             pin(g, 0, y, state, !connected);
 
@@ -248,14 +264,23 @@ final class CircuitPainter {
             }
         }
 
-        for (int i = 0; i < gate.outputs.length; i++) {
-            pin(g, gate.width, gate.outputY(i), gate.outputs[i].getState(), false);
+        for (int i = 0; i < gate.outputCount(); i++) {
+            if (gate.outputWidth(i) > 1) busPin(g, gate.width, gate.outputY(i));
+            else pin(g, gate.width, gate.outputY(i), gate.outputs[gate.outputStart(i)].getState(), false);
         }
     }
 
     // --------------------------------------------------
     // Terminal rendering
     // --------------------------------------------------
+
+    private static void busPin(Graphics2D g, int x, int y) {
+        g.setColor(BUS);
+        g.fillRoundRect(x - 7, y - 7, 14, 14, 4, 4);
+        g.setColor(BACKGROUND);
+        g.fillRect(x - 3, y - 3, 6, 6);
+        g.setColor(BUS);
+    }
 
     private static void drawTerminalName(
             Graphics2D g, TerminalNode terminal, int centerX, int y) {

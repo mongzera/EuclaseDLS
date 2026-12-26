@@ -1,6 +1,7 @@
 package com.mongzera.euclasedls.graphics;
 
 import java.awt.*;
+import com.mongzera.euclasedls.sim.circuit.Bus;
 
 import static com.mongzera.euclasedls.graphics.CircuitPainter.*;
 
@@ -14,6 +15,32 @@ final class DevicePainter {
             new Rectangle(0, 73, 9, 52), new Rectangle(0, 10, 9, 52),
             new Rectangle(10, 63, 48, 9)
     };
+
+    static String wordText(CircuitGate gate) {
+        long value = Bus.read(gate.isInputTerminal() ? gate.outputs : gate.inputs, 0, gate.bits);
+        return switch (gate.kind) {
+            case BINARY -> String.format("%" + gate.bits + "s", Long.toBinaryString(value)).replace(' ', '0');
+            case DECIMAL -> Long.toString(value);
+            default -> String.format("0x%0" + ((gate.bits + 3) / 4) + "X", value);
+        };
+    }
+
+    static void drawWord(Graphics2D g, CircuitGate gate) {
+        g.setColor(FILL);
+        g.fillRoundRect(12, 0, gate.width - 24, gate.height, 10, 10);
+        g.setColor(BACKGROUND);
+        g.fillRoundRect(18, 24, gate.width - 36, 34, 8, 8);
+        g.setFont(CircuitGate.LABEL);
+        g.setColor(TEXT);
+        String title = gate.numerical() ? gate.kind.name() : gate.label();
+        g.drawString(title, (gate.width - g.getFontMetrics().stringWidth(title)) / 2, 17);
+        String label = gate.bits + " bits" + (gate.isInputTerminal() ? "  /  Edit" : "");
+        g.setColor(BUS);
+        g.drawString(label, (gate.width - g.getFontMetrics().stringWidth(label)) / 2, 74);
+        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 15));
+        String value = wordText(gate);
+        g.drawString(value, (gate.width - g.getFontMetrics().stringWidth(value)) / 2, 46);
+    }
 
     static void draw(Graphics2D g, CircuitGate gate) {
         g.setStroke(new BasicStroke(2f));
