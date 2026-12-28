@@ -18,6 +18,8 @@ This document describes the current desktop implementation. The Maven project ta
 
 ## Adding an editor component
 
+Follow the [node, gate and circuit walkthroughs](adding-components.md) for worked examples from evaluation to UI and persistence.
+
 1. Implement the logic in `sim` and test it without Swing. A primitive needs a `GateDefinition.Basic` factory. Use a `CircuitDefinition` for logic composed from existing gates.
 2. For a new built-in kind, add a stable `CircuitGate.Kind` and register its palette label, factory and painter in `ComponentRegistry`. Primitive symbols use the same painter in the palette and on the canvas. Standard reusable circuits come from `StandardCircuits.ALL`.
 3. Put device clicks and status updates in `DeviceInteraction`. Keep Swing configuration prompts in `graphics.dialogs.DeviceDialogs`. The mouse controller handles gesture ordering, selection and wiring.

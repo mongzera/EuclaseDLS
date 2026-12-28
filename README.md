@@ -6,17 +6,17 @@
 
 EuclaseDLS is a desktop digital logic simulator by **Mongzera**. Draw a circuit, toggle its inputs, and watch signals propagate. Once a design works, turn it into a component and wire several copies together.
 
-[Technical specification](docs/technical-specification.md) ? [Design decisions](docs/decisions.md) ? [Component guide](src/main/resources/help/components.md) ? [Shortcuts](src/main/resources/help/shortcuts.md)
+[Adding nodes, gates and circuits](docs/adding-components.md) | [Technical specification](docs/technical-specification.md) | [Design decisions](docs/decisions.md) | [Component guide](src/main/resources/help/components.md) | [Shortcuts](src/main/resources/help/shortcuts.md)
 
 ## Run the editor
 
-- **Windows installer** ? run the installer EXE from `target/dist/` after building.
-- **Portable Windows build** ? extract the entire portable ZIP and run the EXE inside the extracted folder. Keep the adjacent `app` and `runtime` folders together. Both Windows builds include Java.
-- **From source** ? open `pom.xml` as a Maven project, select JDK 21, import dependencies, and run [Main.java](src/main/java/com/mongzera/euclasedls/Main.java).
+- **Windows installer** — run the installer EXE from `target/dist/` after building.
+- **Portable Windows build** — extract the entire portable ZIP and run the EXE inside the extracted folder. Keep the adjacent `app` and `runtime` folders together. Both Windows builds include Java.
+- **From source** — open `pom.xml` as a Maven project, select JDK 21, import dependencies, and run [Main.java](src/main/java/com/mongzera/euclasedls/Main.java).
 
 ## Try a half adder
 
-1. Choose **Examples ? Half Adder**. Follow the two branches from A and B to the XOR and AND gates.
+1. Choose **Examples > Half Adder**. Follow the two branches from A and B to the XOR and AND gates.
 2. Toggle the input terminals. XOR produces the low bit of the sum. AND produces the carry. With both inputs high, the two outputs read **Carry = 1, Sum = 0**, or binary 10.
 3. Press **Ctrl+S** to save the editable circuit as a `.euclase` project.
 4. Choose **Create Component**, name it, check the terminal labels, and leave **Save a copy as JSON** enabled. Save in the suggested components folder.
@@ -42,13 +42,13 @@ For oscillator and delay timing, type a whole number of milliseconds, drag the s
 
 To see a delay, wire a push button directly to one LED and through **DELAY** to a second LED. Press and release the button. The second LED repeats the pulse 500 ms later. Right-click the delay block to choose 1 to 10,000 ms in 1 ms steps.
 
-Use splitters and combiners for **2?32 bit buses**. Bus inputs accept decimal, binary (`0b1010`), and hexadecimal (`0xA`). The built-in examples include a bus and an SR latch. Orange signals indicate that propagation reached a per-node limit. Change an input or disconnect the feedback path to retry.
+Use splitters and combiners for **2 to 32 bit buses**. Bus inputs accept decimal, binary (`0b1010`), and hexadecimal (`0xA`). The built-in examples include a bus and an SR latch. Orange signals indicate that propagation reached a per-node limit. Change an input or disconnect the feedback path to retry.
 
 ## Files and recovery
 
 | File or folder | Purpose |
 | --- | --- |
-| `*.euclase` | Editable project with layout, wiring, input settings, and view. Open through **File ? Open Project**. |
+| `*.euclase` | Editable project with layout, wiring, input settings, and view. Open through **File > Open Project**. |
 | `*.json` | Reusable logic with ordered pins and embedded subcircuits. Import through **Load Component**. |
 | `~/EuclaseDLS/components/` | Library scanned at startup and on **Refresh**. |
 | `~/EuclaseDLS/components/Deleted/` | Archived library components. Move a file back up one level and refresh to restore it. |
@@ -58,7 +58,7 @@ Use splitters and combiners for **2?32 bit buses**. Bus inputs accept decimal, b
 
 ## Build and test
 
-For Windows packaging, point `JAVA_HOME` at JDK 21 and put Maven on PATH. The script also checks IntelliJ IDEA?s bundled Maven under Program Files. The first build needs network access for uncached dependencies and WiX 3.14.1 if absent.
+For Windows packaging, point `JAVA_HOME` at JDK 21 and put Maven on PATH. The script also checks IntelliJ IDEA's bundled Maven under Program Files. The first build needs network access for uncached dependencies and WiX 3.14.1 if absent.
 
 ```powershell
 .\build.cmd             # Test, build the JAR, and package Windows distributions
