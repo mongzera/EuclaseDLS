@@ -2,6 +2,9 @@
   <img src="src/main/resources/EuclaseDLSLogo.png" width="144" alt="EuclaseDLS logo">
 </p>
 
+<img width="800" height="431" alt="ScreenRecording2026-12-28233322-ezgif com-video-to-gif-converter" src="https://github.com/user-attachments/assets/3c631177-96e1-4b93-994f-c1d718db0391" />
+
+
 # EuclaseDLS
 
 EuclaseDLS is a desktop digital logic simulator by **Mongzera**. Draw a circuit, toggle its inputs, and watch signals propagate. Once a design works, turn it into a component and wire several copies together.
