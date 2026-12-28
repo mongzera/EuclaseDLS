@@ -23,13 +23,11 @@ record CircuitProject(View view, CircuitSnapshot circuit) {
             .setPrettyPrinting().create();
 
     static CircuitProject capture(CircuitDocument doc, View view) {
-        return new CircuitProject(view, CircuitSnapshot.capture(doc, doc.gates(), 0, 0));
+        return new CircuitProject(view, CircuitSnapshot.capture(doc));
     }
 
     CircuitDocument rebuild() {
-        CircuitDocument doc = new CircuitDocument();
-        circuit.place(doc, 0, 0);
-        return doc;
+        return circuit.rebuild();
     }
 
     // Only the file boundary needs the original flat version 1 field layout.

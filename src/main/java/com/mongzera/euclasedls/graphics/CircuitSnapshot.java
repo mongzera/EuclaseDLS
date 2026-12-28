@@ -35,6 +35,16 @@ record CircuitSnapshot(List<Placement> gates, List<Wire> wires) {
         wires = List.copyOf(wires);
     }
 
+    static CircuitSnapshot capture(CircuitDocument doc) {
+        return capture(doc, doc.gates(), 0, 0);
+    }
+
+    CircuitDocument rebuild() {
+        CircuitDocument doc = new CircuitDocument();
+        place(doc, 0, 0);
+        return doc;
+    }
+
     static CircuitSnapshot capture(CircuitDocument doc, Collection<CircuitGate> selected, int originX, int originY) {
         Map<CircuitGate, Integer> index = new IdentityHashMap<>();
         List<Placement> gates = new ArrayList<>();

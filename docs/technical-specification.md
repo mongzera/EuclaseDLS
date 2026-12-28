@@ -1,6 +1,6 @@
 # EuclaseDLS technical specification
 
-[README](../README.md) ? [Decision record](decisions.md) ? [Java source](../src/main/java/com/mongzera/euclasedls/)
+[README](../README.md) | [Decision record](decisions.md) | [Java source](../src/main/java/com/mongzera/euclasedls/)
 
 This document describes the current desktop implementation. The Maven project targets Java 21. Project files and component files each carry their own format version, currently 1.
 
@@ -15,6 +15,14 @@ This document describes the current desktop implementation. The Maven project ta
 | `graphics` | Editor state, actions, project persistence and Graphics2D painting | `CircuitEditor`, `CircuitCanvas`, `CircuitDocument`, `CircuitProject` |
 
 `Main` schedules editor creation on the Swing event dispatch thread. FlatLaf supplies the Darcula theme. The simulator can run without Swing. Drive each live graph from one thread at a time. The thread-local queue scopes a tick to its caller and provides no cross-thread synchronization.
+
+## Adding an editor component
+
+1. Implement the logic in `sim` and test it without Swing. A primitive needs a `GateDefinition.Basic` factory. Use a `CircuitDefinition` for logic composed from existing gates.
+2. For a new built-in kind, add a stable `CircuitGate.Kind` and register its palette label, factory and painter in `ComponentRegistry`. Primitive symbols use the same painter in the palette and on the canvas. Standard reusable circuits come from `StandardCircuits.ALL`.
+3. Put device clicks and status updates in `DeviceInteraction`. Keep Swing configuration prompts in `graphics.dialogs.DeviceDialogs`. The mouse controller handles gesture ordering, selection and wiring.
+4. Define shared local drawing and hit bounds in `graphics.canvas.DeviceGeometry`. Use the gate transform for world coordinates. Check all four rotations.
+5. For persistent settings, add a typed `ComponentConfig` and map its fields at the `CircuitProject` file boundary. Verify project reload, copy-paste and Undo. Reusable logic with new parameters also needs a component JSON mapping.
 
 ## Signal propagation
 
@@ -50,7 +58,7 @@ The shared timer runs whenever a delay is present, including inside a custom com
 - The editor checks placement membership, port indices, equal widths, and a single driver per target port. An output can fan out to multiple inputs. A bus wire expands to one link per source bit.
 - `CircuitDefinition` holds ordered terminal names, port widths, local component IDs and connections. Instantiation creates fresh gates and terminals. Separate placements can share a definition while retaining independent state.
 - `Circuit` acts as a gate. Its named input and output terminals bridge the boundary. Signal feedback is allowed. Recursive containment, duplicate gates, invalid endpoints and multiple drivers for a circuit input endpoint are rejected.
-- A scalar port has width 1. Buses contain 2?32 consecutive nodes, least significant bit first. `Bus.write` batches updates in one tick and rejects unsigned values outside the width. `Bus.read` returns a Java `long` so all unsigned 32-bit values fit.
+- A scalar port has width 1. Buses contain 2 to 32 consecutive nodes, least significant bit first. `Bus.write` batches updates in one tick and rejects unsigned values outside the width. `Bus.read` returns a Java `long` so all unsigned 32-bit values fit.
 - Splitters and combiners preserve bit indices. For example, widths `[4, 4, 1]` group nine logical inputs into two operands and a carry. The carry is logical bit index 8 and visible port index 2.
 
 ## Component JSON v1
@@ -76,7 +84,7 @@ A minimal one-bit pass-through connects the first input to the first output dire
 | --- | --- |
 | `name` | Nonblank circuit name. |
 | `inputs`, `outputs` | Ordered bit labels. Position determines the zero-based pin index. |
-| `inputWidths`, `outputWidths` | Optional arrays. Each width is 1?32 and each array must cover its corresponding labels exactly. Omission gives scalar ports. |
+| `inputWidths`, `outputWidths` | Optional arrays. Each width is 1 to 32 and each array must cover its corresponding labels exactly. Omission gives scalar ports. |
 | `components` | Each entry has a local `id` and a `type` from `GateDefinition.Basic`, `DELAY` with integer `delayMillis`, or `CIRCUIT` with an embedded `definition`. |
 | `connections` | Source ID and output bit index paired with target ID and input bit index. The reserved endpoints `$input` and `$output` refer to the enclosing circuit. |
 
@@ -92,9 +100,9 @@ The library scans JSON files directly inside the components folder. Invalid entr
 
 `CircuitProject` serializes a version, viewport, ordered `gates` and `wires` to a `.euclase` file. Placements carry kind, position, label, rotation, optional custom definition and applicable input, switch or bus values. A wire references source and target placement indices and their visible port indices. Reordering placements requires remapping wire references.
 
-Driven input values are recomputed when connections are restored. A project records the design and input settings. It does not checkpoint pending events or guarantee restoration of a feedback loop?s internal state.
+Driven input values are recomputed when connections are restored. A project records the design and input settings. It does not checkpoint pending events or guarantee restoration of a feedback loop's internal state.
 
-`CircuitCanvas` uses project snapshots for Undo and Redo, retaining up to 100 undo entries. A fresh edit clears redo history. `ProjectMenu` tracks a save checkpoint. Palette files and Help edits are outside canvas history.
+`EditorHistory` retains up to 100 circuit snapshots for Undo. Undo and Redo preserve the current viewport. A fresh edit clears redo history. `ProjectMenu` tracks a save checkpoint. Palette files and Help edits are outside canvas history.
 
 ## Distribution and verification
 

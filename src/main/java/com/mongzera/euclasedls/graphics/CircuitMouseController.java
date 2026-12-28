@@ -1,10 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
-import com.mongzera.euclasedls.sim.gates.DelayGate;
-import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
-import com.mongzera.euclasedls.sim.circuit.Bus;
-import com.mongzera.euclasedls.sim.nodes.Node;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 
 import javax.swing.*;
@@ -24,7 +20,7 @@ public class CircuitMouseController extends MouseAdapter {
     private final CircuitSelection selection = new CircuitSelection();
     private final CircuitClipboard clipboard = new CircuitClipboard();
 
-    private CircuitGate pressedButton;
+    private final DeviceInteraction devices;
     CircuitWire selectedWire;
     boolean snap;
     private CircuitGate wireSource;
@@ -47,6 +43,7 @@ public class CircuitMouseController extends MouseAdapter {
         this.doc = doc;
         this.viewport = viewport;
         this.status = status;
+        devices = new DeviceInteraction(canvas, status);
     }
 
     public CircuitSelection getSelection() {
@@ -97,21 +94,7 @@ public class CircuitMouseController extends MouseAdapter {
         if (SwingUtilities.isRightMouseButton(e)) {
             for (CircuitGate gate : doc.gates().reversed()) {
                 if (!gate.bounds().contains(mouse)) continue;
-                if (gate.terminal() instanceof OscillatorNode clock) {
-                    editClock(clock);
-                    return;
-                }
-                if (gate.kind == CircuitGate.Kind.DELAY &&
-                        gate.worldBounds(new Rectangle(18, 10, 74, 56)).contains(mouse)) {
-                    int initial = gate.delayMillis();
-                    int chosen = editDelay(initial);
-                    if (chosen != initial) {
-                        gate.restoreDelay(chosen);
-                        canvas.recordEdit();
-                        status.accept("Delay set to " + gate.delayMillis() + " ms.");
-                    }
-                    return;
-                }
+                if (devices.configure(gate, mouse)) return;
                 break;
             }
         }
@@ -359,7 +342,7 @@ public class CircuitMouseController extends MouseAdapter {
         } else if (!doc.connected(gate, index)) {
 
             if (gate.inputWidth(index) > 1) {
-                editWord(gate.inputs, gate.inputStart(index), gate.inputWidth(index));
+                devices.editWord(gate.inputs, gate.inputStart(index), gate.inputWidth(index));
             } else {
                 gate.inputs[gate.inputStart(index)].toggle();
                 status.accept("Input toggled.");
@@ -376,25 +359,6 @@ public class CircuitMouseController extends MouseAdapter {
     // Component interactions
     // --------------------------------------------------
 
-    private void editWord(Node[] nodes, int start, int width) {
-        String value = Long.toString(Bus.read(nodes, start, width));
-        while (true) {
-            value = JOptionPane.showInputDialog(canvas,
-                    "Unsigned " + width + "-bit value (decimal, 0x hex, or 0b binary)", value);
-            if (value == null) return;
-            try {
-                value = value.strip().toLowerCase(java.util.Locale.ROOT);
-                int radix = value.startsWith("0x") ? 16 : value.startsWith("0b") ? 2 : 10;
-                long parsed = Long.parseLong(radix == 10 ? value : value.substring(2), radix);
-                Bus.write(nodes, start, width, parsed);
-                status.accept("Bus value: " + parsed);
-                return;
-            } catch (IllegalArgumentException error) {
-                JOptionPane.showMessageDialog(canvas, "Enter a value from 0 to " + ((1L << width) - 1));
-            }
-        }
-    }
-
     private void handleComponentPress(MouseEvent e) {
 
         List<CircuitGate> gates = doc.gates();
@@ -406,36 +370,7 @@ public class CircuitMouseController extends MouseAdapter {
 
             CircuitGate gate = gates.get(k);
 
-            if (!ctrl && !shift && gate.kind == CircuitGate.Kind.BUS_INPUT &&
-                    gate.worldBounds(new Rectangle(15, 24, gate.width - 30, 34)).contains(mouse)) {
-                editWord(gate.outputs, 0, gate.bits);
-                return;
-            }
-            // Toggle terminals without affecting selection
-            if (!ctrl && !shift &&
-                    gate.isInputTerminal() && gate.bits == 0) {
-
-                Rectangle switchBounds = gate.worldBounds(new Rectangle(15, 15, 50, 46));
-                if (switchBounds.contains(mouse)) {
-
-                    if (gate.outputs[0] instanceof OscillatorNode clock) {
-                        clock.setRunning(!clock.isRunning());
-                        status.accept(clock.isRunning() ? "Clock running with a " + (clock.highMillis() + clock.lowMillis()) + " ms cycle." : "Clock paused at LOW.");
-                        return;
-                    }
-                    if (gate.kind == CircuitGate.Kind.BUTTON) {
-                        pressedButton = gate;
-                        gate.outputs[0].setStateOn();
-                        status.accept("Button pressed.");
-                        return;
-                    }
-                    gate.outputs[0].toggle();
-
-                    status.accept("Input toggled.");
-
-                    return;
-                }
-            }
+            if (!ctrl && !shift && devices.press(gate, mouse)) return;
 
             if (!gate.bounds().contains(mouse)) {
                 continue;
@@ -521,39 +456,6 @@ public class CircuitMouseController extends MouseAdapter {
     // --------------------------------------------------
     // Editor actions
     // --------------------------------------------------
-
-    private void editClock(OscillatorNode clock) {
-        var high = new TimingControl("HIGH duration", clock.highMillis(), OscillatorNode.MAX_MILLIS);
-        var low = new TimingControl("LOW duration", clock.lowMillis(), OscillatorNode.MAX_MILLIS);
-        JLabel cycle = new JLabel("", SwingConstants.CENTER);
-        Runnable preview = () -> cycle.setText("Full cycle = " + (high.value() + low.value()) + " ms");
-        high.slider.addChangeListener(event -> preview.run());
-        low.slider.addChangeListener(event -> preview.run());
-        preview.run();
-        JPanel panel = new JPanel(new BorderLayout(0, 16));
-        panel.add(high, BorderLayout.NORTH);
-        panel.add(low, BorderLayout.CENTER);
-        panel.add(cycle, BorderLayout.SOUTH);
-        if (!confirmTiming("Oscillator timing", panel, high, low)) return;
-        clock.setTiming(high.value(), low.value());
-        canvas.recordEdit();
-        status.accept("Clock set to " + clock.highMillis() + " ms HIGH, " + clock.lowMillis() + " ms LOW.");
-    }
-
-    private int editDelay(int initial) {
-        var delay = new TimingControl("Delay", initial, DelayGate.MAX_MILLIS);
-        return confirmTiming("Signal delay", delay, delay) ? delay.value() : initial;
-    }
-
-    private boolean confirmTiming(String title, JPanel panel, TimingControl... controls) {
-        while (JOptionPane.showConfirmDialog(canvas, panel, title,
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
-            if (java.util.Arrays.stream(controls).allMatch(TimingControl::validInput)) return true;
-            JOptionPane.showMessageDialog(canvas, "Enter a whole number from 1 to 10,000 ms.",
-                    title, JOptionPane.WARNING_MESSAGE);
-        }
-        return false;
-    }
 
     public void addGate(CircuitGate.Kind kind) {
 
@@ -664,14 +566,7 @@ public class CircuitMouseController extends MouseAdapter {
         canvas.repaint();
     }
 
-    void releaseButton() {
-        if (pressedButton == null) return;
-        pressedButton.outputs[0].setStateOff();
-        pressedButton = null;
-        canvas.updateStability();
-        status.accept("Button released.");
-        canvas.repaint();
-    }
+    void releaseButton() { devices.releaseButton(); }
 
     void clearInteraction() {
         releaseButton();

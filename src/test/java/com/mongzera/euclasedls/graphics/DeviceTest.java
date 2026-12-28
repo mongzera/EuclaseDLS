@@ -195,7 +195,9 @@ class DeviceTest {
         SwingUtilities.invokeAndWait(() -> {
             CircuitCanvas canvas = new CircuitCanvas(doc, message -> {});
             canvas.setSize(850, 500);
-            assertEquals(24 + StandardCircuits.ALL.size(), CircuitEditor.createPalette(canvas).getSlotCount());
+            // Notes and custom gates have no fixed entry. Splitter and Combiner each add one.
+            assertEquals(CircuitGate.Kind.values().length + StandardCircuits.ALL.size(),
+                    CircuitEditor.createPalette(canvas).getSlotCount());
             var before = canvas.snapshot();
             canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, 0, 70, 78, 1, false, 1));
             assertEquals(1, led.inputs[0].getState());

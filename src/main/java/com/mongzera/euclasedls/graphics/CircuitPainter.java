@@ -1,5 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.graphics.canvas.DeviceGeometry;
 import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
 import com.mongzera.euclasedls.sim.circuit.TerminalNode;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
@@ -123,34 +124,7 @@ final class CircuitPainter {
 
         Color outline = selected ? ACCENT : LOW;
 
-        switch (gate.kind.name()) {
-            case "AND" ->
-                    GatePainter.drawAnd(g, bounds, FILL, outline);
-
-            case "OR" ->
-                    GatePainter.drawOr(g, bounds, FILL, outline);
-
-            case "XOR" ->
-                    GatePainter.drawXor(g, bounds, FILL, outline);
-
-            case "XNOR" ->
-                    GatePainter.drawXnor(g, bounds, FILL, outline);
-
-            case "NAND" ->
-                    GatePainter.drawNand(g, bounds, FILL, outline);
-
-            case "NOR" ->
-                    GatePainter.drawNor(g, bounds, FILL, outline);
-
-            case "NOT" ->
-                    GatePainter.drawNot(g, bounds, FILL, outline);
-
-            case "BUFFER" ->
-                    GatePainter.drawBuffer(g, bounds, FILL, outline);
-
-            default ->
-                    GatePainter.drawCustom(g, bounds, FILL, outline);
-        }
+        ComponentRegistry.painter(gate.kind).paint(g, bounds, FILL, outline);
     }
 
     // --------------------------------------------------
@@ -312,14 +286,17 @@ final class CircuitPainter {
 
         g.setColor(color);
         g.setStroke(new BasicStroke(2f));
-        g.drawLine(65, 38, 110, 38);
+        Rectangle face = DeviceGeometry.switchFace();
+        int center = (int) face.getCenterX();
+        int pinY = gate.outputY(0);
+        g.drawLine(face.x + face.width, pinY, gate.width, pinY);
 
         g.setColor(high ? new Color(25, 110, 75) : FILL);
         int arc = gate.kind == CircuitGate.Kind.BUTTON ? 46 : 8;
-        g.fillRoundRect(15, 15, 50, 46, arc, arc);
+        g.fillRoundRect(face.x, face.y, face.width, face.height, arc, arc);
 
         g.setColor(color);
-        g.drawRoundRect(15, 15, 50, 46, arc, arc);
+        g.drawRoundRect(face.x, face.y, face.width, face.height, arc, arc);
 
         g.setColor(TEXT);
         g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 24));
@@ -331,12 +308,12 @@ final class CircuitPainter {
         } else if (gate.kind == CircuitGate.Kind.BUTTON) g.setFont(CircuitGate.LABEL);
         FontMetrics fm = g.getFontMetrics();
 
-        g.drawString(value, 40 - fm.stringWidth(value) / 2, 46);
+        g.drawString(value, center - fm.stringWidth(value) / 2, pinY + 8);
 
-        pin(g, 110, 38, state, false);
+        pin(g, gate.width, pinY, state, false);
 
         // Terminal name
-        drawTerminalName(g, (TerminalNode) gate.outputs[0], 40, 8);
+        drawTerminalName(g, (TerminalNode) gate.outputs[0], center, 8);
     }
 
     private static void drawOutput(Graphics2D g, CircuitGate gate) {

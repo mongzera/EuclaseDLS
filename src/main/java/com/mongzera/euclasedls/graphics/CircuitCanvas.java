@@ -1,6 +1,5 @@
 package com.mongzera.euclasedls.graphics;
 
-import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
 import com.mongzera.euclasedls.sim.SimulationClock;
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
 
@@ -8,7 +7,6 @@ import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import com.mongzera.euclasedls.sim.circuit.Bus;
 import javax.swing.*;
 import java.awt.*;
-import java.util.ArrayDeque;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -131,11 +129,8 @@ public class CircuitCanvas extends JPanel {
             if (gate.label() != null && gate.labelBounds().contains(point)) {
                 return "Double-click or press F2 to edit text";
             }
-            if (gate.kind == CircuitGate.Kind.DELAY && gate.bounds().contains(point))
-                return "Right-click to set delay in milliseconds";
-            if (gate.terminal() instanceof OscillatorNode clock && gate.bounds().contains(point)) {
-                return "HIGH " + clock.highMillis() + " ms, LOW " + clock.lowMillis() + " ms. Right-click to edit timing.";
-            }
+            String tooltip = DeviceInteraction.tooltip(gate, point);
+            if (tooltip != null) return tooltip;
         }
         return null;
     }
@@ -231,9 +226,7 @@ public class CircuitCanvas extends JPanel {
         repaint();
     }
 
-    private final ArrayDeque<CircuitProject> undo = new ArrayDeque<>();
-    private final ArrayDeque<CircuitProject> redo = new ArrayDeque<>();
-    private CircuitProject current;
+    private final EditorHistory edits = new EditorHistory();
 
     void updateStability() {
         putClientProperty("unstable", doc.gates().stream().anyMatch(CircuitGate::isUnstable));
@@ -242,31 +235,19 @@ public class CircuitCanvas extends JPanel {
     private void restartHistory() {
         syncClockTimer();
         updateStability();
-        undo.clear();
-        redo.clear();
-        current = CircuitProject.capture(doc, viewport.snapshot());
+        edits.reset(doc);
     }
 
     void recordEdit() {
         syncClockTimer();
         updateStability();
-        CircuitProject next = CircuitProject.capture(doc, viewport.snapshot());
-        if (current.circuit().equals(next.circuit())) return;
-        undo.push(current);
-        if (undo.size() > 100) undo.removeLast();
-        current = next;
-        redo.clear();
-        repaint();
+        if (edits.record(doc)) repaint();
     }
 
     void history(boolean backwards) {
         finishRename(true);
-        var from = backwards ? undo : redo;
-        var to = backwards ? redo : undo;
-        if (from.isEmpty()) return;
-        CircuitDocument restored = from.peek().rebuild();
-        to.push(current);
-        current = from.pop();
+        CircuitDocument restored = backwards ? edits.undo() : edits.redo();
+        if (restored == null) return;
         controller.clearInteraction();
         doc.replaceWith(restored);
         syncClockTimer();

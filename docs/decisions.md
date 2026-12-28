@@ -1,6 +1,6 @@
 # EuclaseDLS design decisions
 
-[README](../README.md) ? [Technical specification](technical-specification.md)
+[README](../README.md) | [Technical specification](technical-specification.md)
 
 These notes summarize the choices behind the current implementation. Each entry records the problem, the approach taken and a consequence for future changes.
 
@@ -77,3 +77,15 @@ Phase 12A moved oscillator and delay scheduling into `SimulationClock`. The edit
 Phases 12B and 12C replaced duplicate clipboard and project capture logic with typed component settings and a shared graph snapshot. A selection uses a different coordinate origin and excludes external wires. The project codec keeps existing version 1 field names.
 
 **Consequence.** A new device setting needs a typed representation and a file mapping. Clipboard, Undo and Redo all use the same restore path. Pending transitions remain runtime state.
+
+## 13. Register components explicitly and keep device actions local
+
+Phases 12D through 12F put built-in palette entries, primitive factories and symbols in `ComponentRegistry`. The editor can now select a factory independently of its enum name. Device actions live in `DeviceInteraction`, while control geometry is shared by painters and hit tests.
+
+**Consequence.** Adding a primitive has one registration point. A device with a new interaction or persistent setting still needs explicit behavior and file mapping. No reflection or plugin discovery is required.
+
+## 14. Keep edit history separate from viewport state
+
+Phases 12G and 12H moved the bounded Undo and Redo stacks into `EditorHistory`. Only circuit snapshots enter these stacks. Swing dialogs and canvas geometry have their own packages. Editor classes that share package-private placement data stay together.
+
+**Consequence.** Undo leaves the current pan and zoom intact. Project files still store the viewport. The history model can be tested without constructing a Swing canvas.

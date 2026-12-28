@@ -1,4 +1,4 @@
-package com.mongzera.euclasedls.graphics;
+package com.mongzera.euclasedls.graphics.dialogs;
 
 import org.junit.jupiter.api.Test;
 import javax.swing.SwingUtilities;

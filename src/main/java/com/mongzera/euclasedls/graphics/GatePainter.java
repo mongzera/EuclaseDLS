@@ -1,5 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.graphics.canvas.DeviceGeometry;
 import java.awt.*;
 import java.awt.geom.*;
 
@@ -70,9 +71,8 @@ public final class GatePainter {
             Graphics2D g, Rectangle bounds,
             Color fill, Color outline) {
 
-        Shape shape = new RoundRectangle2D.Double(
-                18, 10, 74, 56, 8, 8
-        );
+        Rectangle block = DeviceGeometry.block();
+        Shape shape = new RoundRectangle2D.Double(block.x, block.y, block.width, block.height, 8, 8);
 
         draw(g, bounds, shape, fill, outline, false, false);
     }

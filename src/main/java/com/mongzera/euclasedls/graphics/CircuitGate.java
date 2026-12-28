@@ -1,5 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.graphics.canvas.DeviceGeometry;
 import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
 import com.mongzera.euclasedls.sim.gates.DelayGate;
 import com.mongzera.euclasedls.sim.circuit.*;
@@ -78,17 +79,11 @@ final class CircuitGate {
             height = kind == Kind.LED ? 76 : 226;
             return;
         }
-        if (isInputTerminal()) {
-            InputTerminalNode node = kind == Kind.OSCILLATOR_TERMINAL_NODE
-                    ? new OscillatorNode() : new InputTerminalNode();
-            String prefix = switch (kind) {
-                case BUTTON -> "Button ";
-                case OSCILLATOR_TERMINAL_NODE -> "Clock ";
-                default -> "Input Terminal ";
-            };
-            node.setName(prefix + inputTerminalNodeCount++);
+        InputTerminalNode source = ComponentRegistry.createInput(kind, inputTerminalNodeCount);
+        if (source != null) {
+            inputTerminalNodeCount++;
             inputs = new Node[0];
-            outputs = new Node[]{node};
+            outputs = new Node[]{source};
             definition = null;
         } else if (kind == Kind.OUTPUT_TERMINAL_NODE) {
             OutputTerminalNode node = new OutputTerminalNode();
@@ -98,8 +93,7 @@ final class CircuitGate {
             definition = null;
         } else {
             definition = kind == Kind.CUSTOM ? Objects.requireNonNull(custom)
-                    : kind == Kind.DELAY ? new GateDefinition.Delay(DelayGate.DEFAULT_MS)
-                    : GateDefinition.Basic.valueOf(kind.name());
+                    : ComponentRegistry.definition(kind);
             Gate gate = definition.instantiate();
             if (gate instanceof Circuit circuit) nested = circuit;
             if (gate instanceof DelayGate timed) delay = timed;
@@ -114,8 +108,8 @@ final class CircuitGate {
                     widest(inputLabels()) + widest(outputLabels()) + 80));
             height = 40 + 32 * Math.max(1, Math.max(inputCount(), outputCount()));
         } else {
-            width = 110;
-            height = 76;
+            width = GatePainter.WIDTH;
+            height = GatePainter.HEIGHT;
         }
     }
 
@@ -191,8 +185,7 @@ final class CircuitGate {
     }
 
     boolean isInputTerminal() {
-        return kind == Kind.INPUT_TERMINAL_NODE || kind == Kind.OSCILLATOR_TERMINAL_NODE
-                || kind == Kind.BUTTON || kind == Kind.BUS_INPUT;
+        return outputs.length > 0 && outputs[0] instanceof InputTerminalNode;
     }
 
     // Save the clock control, never its transient phase.
@@ -225,8 +218,8 @@ final class CircuitGate {
     }
 
     TerminalNode terminal() {
+        if (isInputTerminal()) return (TerminalNode) outputs[0];
         return switch (kind) {
-            case INPUT_TERMINAL_NODE, OSCILLATOR_TERMINAL_NODE, BUTTON, BUS_INPUT -> (TerminalNode) outputs[0];
             case OUTPUT_TERMINAL_NODE, BUS_OUTPUT -> (TerminalNode) inputs[0];
             default -> null;
         };
@@ -255,9 +248,20 @@ final class CircuitGate {
         return transform().createTransformedShape(local).getBounds();
     }
 
+    boolean onInputControl(Point point) {
+        if (!isInputTerminal()) return false;
+        Rectangle face = bits == 0 ? DeviceGeometry.switchFace() : DeviceGeometry.wordField(width);
+        if (bits > 0) face.grow(3, 0);
+        return worldBounds(face).contains(point);
+    }
+
+    boolean onDelayBody(Point point) {
+        return kind == Kind.DELAY && worldBounds(DeviceGeometry.block()).contains(point);
+    }
+
     Rectangle labelBounds() {
         if (kind == Kind.NOTE) return bounds();
-        int center = bits > 0 ? width / 2 : isInputTerminal() ? 40 : 70;
+        int center = bits > 0 ? width / 2 : isInputTerminal() ? (int) DeviceGeometry.switchFace().getCenterX() : 70;
         int size = Math.max(70, textWidth(label()) + 8);
         return worldBounds(new Rectangle(center - size / 2, bits > 0 ? 2 : -6, size, 20));
     }

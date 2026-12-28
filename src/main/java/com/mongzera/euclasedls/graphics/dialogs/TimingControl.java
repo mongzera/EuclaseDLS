@@ -1,4 +1,4 @@
-package com.mongzera.euclasedls.graphics;
+package com.mongzera.euclasedls.graphics.dialogs;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
