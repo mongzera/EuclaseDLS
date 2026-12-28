@@ -39,6 +39,10 @@ public final class CircuitEditor {
 
         installTheme();
         JFrame frame = new JFrame();
+        Image logo = new ImageIcon(CircuitEditor.class.getResource("/EuclaseDLSLogo.png")).getImage();
+        frame.setIconImages(java.util.stream.IntStream.of(16, 20, 24, 32, 40, 48, 64, 128, 256)
+                .mapToObj(size -> logo.getScaledInstance(size, size, Image.SCALE_SMOOTH))
+                .toList());
 
         // Status bar
         JLabel status = new JLabel("Ready");

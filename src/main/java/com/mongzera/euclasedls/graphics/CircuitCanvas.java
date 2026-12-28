@@ -268,61 +268,10 @@ public class CircuitCanvas extends JPanel {
         command(view, "Zoom to fit", "ctrl 0", controller::fit);
         view.add("Reset view (Home)").addActionListener(event -> controller.resetView());
         JMenu help = bar.add(new JMenu("Help"));
-        help.add("Component guide").addActionListener(event -> JOptionPane.showMessageDialog(this, """
-                Buses          Choose 2-32 bits at placement. Bit 0 is first.
-                Bus input      Click the value to enter decimal, 0b binary, or 0x hex.
-                Bus output     Exposes a bus on a reusable component.
-                Displays       BIN, DEC and HEX show unsigned values.
-                Splitter       Bus to individual bits. Combiner reverses this.
-                Edit menu      Group numbered pins when placing components (A0, A1, ...).
-
-                Feedback       Orange indicates a node hit the per-tick change limit.
-                               Change its input or disconnect the loop to retry.
-                NOR SR latch   Pulse Set or Reset separately. Both HIGH is invalid.
-
-                Push Button    Hold to drive HIGH. Release to return to LOW.
-                LED            Lights when the input is HIGH.
-                7-Segment      Active HIGH. Pins a-f run clockwise from the top; g is the middle.
-                Buffer         Copies its input. HIGH and LOW are fixed sources.
-
-                Words          Bit 0 is the least significant bit. A inputs precede B inputs.
-                Subtractors    A - B - Bin. Bout indicates an unsigned borrow.
-                Multiplexer    Select 0 chooses A, 1 chooses B.
-                Demultiplexer  Select routes Data to Y0 or Y1.
-                Encoder        Use one active input D0-D3. Valid indicates any active input.
-                Decoder        A1:A0 selects one of Y0-Y3.
-                Comparator     Unsigned four-bit comparison.
-                Shifter        Shift one position with zero fill. Right = 1 shifts right.
-                               Out is the bit shifted out.
-                ALU            Op1:Op0 selects 00 add, 01 subtract, 10 AND, 11 OR.
-                               Carry/Borrow is LOW for logic operations. Zero tests the result.
-
-                Component export uses buttons as inputs. Use output terminals for outputs.
-                LED and display indicators stay in the project.
-                """, "Component guide", JOptionPane.PLAIN_MESSAGE));
-        command(help, "Keyboard shortcuts", "F1", () -> JOptionPane.showMessageDialog(this, """
-                Ctrl+N / O / S     New / Open / Save
-                Ctrl+Shift+S       Save as
-                Ctrl+W             Close project
-                Ctrl+Z / Y         Undo / Redo
-                Ctrl+A / C / V     Select all / Copy / Paste
-                Ctrl+D / R         Duplicate / Rotate clockwise
-                Ctrl+Shift+Left    Align left edges
-                Ctrl+Shift+Up      Align top edges
-                Ctrl+G             Toggle grid snapping
-                Ctrl+Shift+T       Add note
-                F2 or double-click Edit terminal label or note
-                Delete             Remove selection or wire branch
-                Esc                Cancel connection or rename
-                Ctrl+0 / Home      Fit circuit / Reset view
-
-                Middle drag        Pan
-                Wheel              Zoom at pointer
-                Ctrl / Shift click Toggle / Extend selection
-                Click wire         Select branch
-                Shift-click wire   Start a branch, then click an input
-                Right-click input  Disconnect
-                """, "Editor shortcuts", JOptionPane.PLAIN_MESSAGE));
+        help.add("Component guide").addActionListener(event -> HelpPage.COMPONENTS.show(this));
+        command(help, "Keyboard shortcuts", "F1", () -> HelpPage.SHORTCUTS.show(this));
+        help.addSeparator();
+        help.add("About EuclaseDLS").addActionListener(event -> HelpPage.ABOUT.show(this));
     }
 
     private void command(JMenu menu, String title, String key, Runnable action) {
