@@ -23,17 +23,16 @@ public class NodeLink implements NodeStateChangeListener {
         if (nodes.contains(node)) return;
 
         nodes.add(node);
+        // Registration already synchronizes an emitter. Receivers need an initial drive.
         node.addNodeStateListener(this);
-
-        resolve();
+        if (node.getType() == NodeType.RECEIVER) SimulationEngine.tick(this::resolve);
     }
 
     public void removeNode(Node node) {
         if (!nodes.remove(node)) return;
 
         node.removeNodeStateListener(this);
-
-        resolve();
+        if (node.getType() == NodeType.EMITTER) SimulationEngine.tick(this::resolve);
     }
 
     @Override

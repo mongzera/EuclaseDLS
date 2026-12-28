@@ -7,11 +7,9 @@ import com.mongzera.euclasedls.sim.circuit.*;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 
 /** Owns the graph and delegates actual signal propagation to NodeLink. */
@@ -53,7 +51,6 @@ final class CircuitDocument {
         if (width != target.inputWidth(input))
             return "Width mismatch: " + width + " bits to " + target.inputWidth(input) + " bits.";
         if (connected(target, input)) return "Disconnect this input first.";
-        if (reachable(target, source, new HashSet<>())) return "Feedback loops are disabled for now.";
 
         for (int bit = 0; bit < width; bit++) {
             Node pin = source.outputs[source.outputStart(output) + bit];
@@ -67,15 +64,6 @@ final class CircuitDocument {
         wires.add(new CircuitWire(source, output, target, input));
 
         return "Connected.";
-    }
-
-    private boolean reachable(CircuitGate from, CircuitGate to, Set<CircuitGate> visited) {
-        if (from == to) return true;
-        if (!visited.add(from)) return false;
-        for (CircuitWire wire : wires) {
-            if (wire.source == from && reachable(wire.target, to, visited)) return true;
-        }
-        return false;
     }
 
     void disconnect(CircuitGate target, int input) {

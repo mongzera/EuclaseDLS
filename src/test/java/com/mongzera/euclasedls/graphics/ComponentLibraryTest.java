@@ -54,6 +54,47 @@ class ComponentLibraryTest {
         });
     }
 
+    @Test
+    void confirmedRemovalArchivesOnlyLibraryFiles(@TempDir Path home) throws Exception {
+        Path root = Files.createDirectory(home.resolve("components"));
+        Path file = root.resolve("pass.json");
+        Path external = home.resolve("external.json");
+        var pass = new CircuitDefinition("Pass", List.of("A"), List.of("Y"), Map.of(),
+                List.of(new CircuitDefinition.Connection("$input", 0, "$output", 0)));
+        CircuitJson.save(file, pass);
+        CircuitJson.save(external, pass);
+        var library = ComponentLibrary.scan(root);
+        SwingUtilities.invokeAndWait(() -> {
+            var doc = new CircuitDocument();
+            var canvas = new CircuitCanvas(doc, ignored -> {});
+            var palette = new GatePalette() {
+                boolean confirmed;
+                @Override boolean confirmRemoval(String action, String name, String detail) {
+                    return confirmed;
+                }
+            };
+            palette.applyLibrary(root, library, canvas);
+            JButton slot = findSlot(palette, file);
+            slot.doClick(0);
+            JMenuItem delete = (JMenuItem) slot.getComponentPopupMenu().getComponent(0);
+            delete.doClick(0);
+            assertTrue(Files.exists(file));
+            assertEquals(1, palette.getSlotCount());
+            palette.confirmed = true;
+            delete.doClick(0);
+            assertEquals(0, palette.getSlotCount());
+            var placed = doc.gates().getFirst();
+            placed.inputs[0].toggle();
+            assertEquals(1, placed.outputs[0].getState());
+            palette.registerFile(external, pass, canvas);
+            ((JMenuItem) findSlot(palette, external).getComponentPopupMenu().getComponent(0)).doClick(0);
+            assertEquals(0, palette.getSlotCount());
+        });
+        assertTrue(Files.exists(external));
+        assertTrue(Files.exists(root.resolve("Deleted/pass.json")));
+        assertTrue(ComponentLibrary.scan(root).entries().isEmpty());
+    }
+
     private JButton findSlot(Container parent, Path file) {
         for (Component child : parent.getComponents()) {
             if (child instanceof JButton button && button.getToolTipText() != null &&

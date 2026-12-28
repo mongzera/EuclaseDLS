@@ -149,7 +149,7 @@ public final class CircuitEditor {
                     if (file == null) continue;
                     palette.registerFile(file, definition, canvas);
                 } else {
-                    palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
+                    palette.registerSession(definition, canvas);
                 }
                 labels.forEach((terminal, field) -> terminal.setName(field.getText().strip()));
                 canvas.recordEdit();
@@ -363,6 +363,12 @@ public final class CircuitEditor {
         status.addPropertyChangeListener("text", event -> status.setToolTipText(status.getText()));
 
         JPanel signals = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        JLabel warning = new JLabel("Unstable signal");
+        warning.setForeground(CircuitPainter.UNSTABLE);
+        warning.setToolTipText("Possible oscillation. Orange marks signals that exceeded the change limit.");
+        warning.setVisible(Boolean.TRUE.equals(canvas.getClientProperty("unstable")));
+        canvas.addPropertyChangeListener("unstable", e -> warning.setVisible(Boolean.TRUE.equals(e.getNewValue())));
+        signals.add(warning);
         JLabel high = new JLabel("\u25cf  1  High");
         high.setForeground(CircuitPainter.HIGH);
         signals.add(high);

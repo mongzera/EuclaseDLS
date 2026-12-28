@@ -7,12 +7,12 @@ import com.mongzera.euclasedls.sim.nodes.NodeType;
 
 import java.util.*;
 
-/** A live combinational gate. Terminal indices match the external pin indices. */
+/** A live composite gate. Terminal indices match the external pin indices. */
 public final class Circuit extends Gate {
     private final InputTerminalNode[] inputs;
     private final OutputTerminalNode[] outputs;
     private final Set<Gate> gates = new HashSet<>();
-    private final Map<Node, Gate> owners = new IdentityHashMap<>();
+    private final Set<Node> internalPins = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<Node, NodeLink> nets = new IdentityHashMap<>();
     private final Set<Node> driven = new HashSet<>();
 
@@ -57,9 +57,9 @@ public final class Circuit extends Gate {
             throw new IllegalArgumentException("Recursive circuit");
         }
         if (!gates.add(gate)) throw new IllegalArgumentException("Duplicate gate");
-        for (Node input : gate.getInputNodes()) owners.put(input, gate);
+        for (Node input : gate.getInputNodes()) internalPins.add(input);
         for (int i = 0; i < gate.getOutputNodeCount(); i++) {
-            owners.put(gate.getOutputNode(i), gate);
+            internalPins.add(gate.getOutputNode(i));
         }
         return gate;
     }
@@ -75,14 +75,11 @@ public final class Circuit extends Gate {
     /** Connect one internal emitter to a receiver, allowing fan-out. */
     public void connect(Node source, Node target) {
         if (source.getType() != NodeType.EMITTER || target.getType() != NodeType.RECEIVER ||
-                !(owners.containsKey(source) || Arrays.asList(inputs).contains(source)) ||
-                !(owners.containsKey(target) || Arrays.asList(outputs).contains(target))) {
+                !(internalPins.contains(source) || Arrays.asList(inputs).contains(source)) ||
+                !(internalPins.contains(target) || Arrays.asList(outputs).contains(target))) {
             throw new IllegalArgumentException("Invalid circuit endpoints");
         }
         if (driven.contains(target)) throw new IllegalArgumentException("Input already connected");
-        if (reaches(owners.get(target), owners.get(source), new HashSet<>())) {
-            throw new IllegalArgumentException("Feedback loop");
-        }
         NodeLink net = nets.computeIfAbsent(source, node -> {
             NodeLink link = new NodeLink();
             link.addNode(node);
@@ -92,19 +89,14 @@ public final class Circuit extends Gate {
         net.addNode(target);
     }
 
-    private boolean reaches(Gate from, Gate to, Set<Gate> visited) {
-        if (from == null || to == null || !visited.add(from)) return false;
-        if (from == to) return true;
-        for (int i = 0; i < from.getOutputNodeCount(); i++) {
-            NodeLink net = nets.get(from.getOutputNode(i));
-            if (net == null) continue;
-            for (Node node : net.getNodes()) {
-                if (node.getType() == NodeType.RECEIVER && reaches(owners.get(node), to, visited)) {
-                    return true;
-                }
-            }
+    /** Includes feedback wholly inside nested instances. */
+    public boolean isUnstable() {
+        for (Node node : internalPins) if (node.isUnstable()) return true;
+        for (Node node : inputs) if (node.isUnstable()) return true;
+        for (Node node : outputs) if (node.isUnstable()) return true;
+        for (Gate gate : gates) {
+            if (gate instanceof Circuit child && child.isUnstable()) return true;
         }
         return false;
     }
-
 }

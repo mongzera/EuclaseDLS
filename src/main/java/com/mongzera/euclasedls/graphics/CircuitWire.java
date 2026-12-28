@@ -18,6 +18,14 @@ final class CircuitWire {
         this.input = input;
     }
 
+    boolean isUnstable() {
+        for (int i = 0; i < source.outputWidth(output); i++) {
+            if (source.outputs[source.outputStart(output) + i].isUnstable()
+                    || target.inputs[target.inputStart(input) + i].isUnstable()) return true;
+        }
+        return false;
+    }
+
     Point junction() {
         return source.worldPoint(source.width + 22, source.outputY(output));
     }

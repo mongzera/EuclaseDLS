@@ -1,11 +1,15 @@
 package com.mongzera.euclasedls.sim.nodes;
 
+import com.mongzera.euclasedls.sim.SimulationEngine;
 import java.util.ArrayList;
 
 public abstract class Node {
     private final NodeType type;
     private final ArrayList<NodeStateChangeListener> nodeStateChangeListeners = new ArrayList<>();
     protected byte state = 0;
+    private Object lastTick;
+    private int changes;
+    private boolean unstable;
 
     public Node(NodeType type){
         this.type = type;
@@ -23,17 +27,35 @@ public abstract class Node {
         this.setState(State.OFF);
     }
 
-    public void setState(byte state){
+    public void setState(byte value) {
+        byte normalized = value == 0 ? State.OFF : State.ON;
+        if (state == normalized && !unstable) return;
+        SimulationEngine.tick(() -> apply(normalized));
+    }
 
-        state = state == 0 ? State.OFF : State.ON;
-        if (this.state == state) return;
-        this.state = state;
-
-        if(!nodeStateChangeListeners.isEmpty()){
-            for(NodeStateChangeListener listener : nodeStateChangeListeners){
-                listener.onStateChange(type, state);
-            }
+    private void apply(byte next) {
+        Object tick = SimulationEngine.tickToken();
+        if (tick != lastTick) {
+            lastTick = tick;
+            changes = 0;
+            unstable = false;
         }
+        if (unstable || state == next) return;
+        if (changes == SimulationEngine.MAX_CHANGES_PER_NODE) {
+            unstable = true;
+            SimulationEngine.reportSuspension();
+            return;
+        }
+        changes++;
+        state = next;
+        for (NodeStateChangeListener listener : nodeStateChangeListeners) {
+            SimulationEngine.schedule(() -> listener.onStateChange(type, next));
+        }
+    }
+
+    /** Stays visible until the next attempt to drive this node in a later tick. */
+    public boolean isUnstable() {
+        return unstable;
     }
 
     public NodeType getType(){
@@ -52,7 +74,8 @@ public abstract class Node {
         this.nodeStateChangeListeners.add(nodeStateChangeListener);
 
         // invoke the state change once on add, so that it syncs with the current state
-        nodeStateChangeListener.onStateChange(type, state);
+        byte initial = state;
+        SimulationEngine.schedule(() -> nodeStateChangeListener.onStateChange(type, initial));
     }
 
     public void removeNodeStateListener(NodeStateChangeListener nodeStateChangeListener){

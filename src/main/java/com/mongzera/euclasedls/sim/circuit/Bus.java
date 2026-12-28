@@ -1,6 +1,7 @@
 package com.mongzera.euclasedls.sim.circuit;
 
 import com.mongzera.euclasedls.sim.nodes.Node;
+import com.mongzera.euclasedls.sim.SimulationEngine;
 import java.util.*;
 import java.util.stream.IntStream;
 
@@ -24,7 +25,9 @@ public final class Bus {
         if (width < 1 || width > MAX_WIDTH || value < 0 || value >= (1L << width))
             throw new IllegalArgumentException("Value does not fit " + width + " bits");
         Objects.checkFromIndexSize(start, width, bits.length);
-        for (int i = 0; i < width; i++) bits[start + i].setState((byte) ((value >>> i) & 1));
+        SimulationEngine.tick(() -> {
+            for (int i = 0; i < width; i++) bits[start + i].setState((byte) ((value >>> i) & 1));
+        });
     }
 
     public static CircuitDefinition adapter(int width, boolean split) {

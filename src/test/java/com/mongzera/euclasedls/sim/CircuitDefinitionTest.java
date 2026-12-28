@@ -130,7 +130,7 @@ class CircuitDefinitionTest {
                 new Connection(INPUT, 0, "missing", 0),
                 new Connection(INPUT, 0, "inv", 1),
                 new Connection("inv", -1, OUTPUT, 0),
-                new Connection("inv", 0, "inv", 0),
+                new Connection("inv", 0, "inv", 1),
                 new Connection(OUTPUT, 0, "inv", 0))) {
             CircuitDefinition definition = new CircuitDefinition("Invalid", List.of("A"), List.of("B"),
                     Map.of("inv", NOT), List.of(bad));

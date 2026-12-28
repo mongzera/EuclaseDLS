@@ -553,6 +553,7 @@ public class CircuitMouseController extends MouseAdapter {
         if (selection.isEmpty()) return;
 
         int count = selection.size();
+        if (!canvas.confirmDelete(count)) return;
 
         // Copy the selected components before modifying
         // the circuit document.
@@ -605,6 +606,7 @@ public class CircuitMouseController extends MouseAdapter {
         if (pressedButton == null) return;
         pressedButton.outputs[0].setStateOff();
         pressedButton = null;
+        canvas.updateStability();
         status.accept("Button released.");
         canvas.repaint();
     }

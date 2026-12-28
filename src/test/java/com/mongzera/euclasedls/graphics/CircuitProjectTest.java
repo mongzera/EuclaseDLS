@@ -62,7 +62,7 @@ class CircuitProjectTest {
             canvas.reset(true);
             var before = canvas.snapshot();
             var invalid = new CircuitProject(1, before.view(), before.gates(),
-                    List.of(new CircuitProject.Wire(0, 0, 1, 0), new CircuitProject.Wire(1, 0, 0, 0)));
+                    List.of(new CircuitProject.Wire(0, 0, 1, 0), new CircuitProject.Wire(2, 0, 1, 0)));
             assertThrows(IllegalArgumentException.class, () -> canvas.openProject(invalid));
             assertEquals(before, canvas.snapshot());
         });

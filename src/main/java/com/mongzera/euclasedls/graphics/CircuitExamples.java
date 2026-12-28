@@ -35,7 +35,8 @@ final class CircuitExamples {
             new Example("Half Subtractor", CircuitExamples::halfSubtractor),
             new Example("2-to-1 Multiplexer", CircuitExamples::multiplexer),
             new Example("1-to-2 Demultiplexer", CircuitExamples::demultiplexer),
-            new Example("4-bit Bus", CircuitExamples::bus));
+            new Example("4-bit Bus", CircuitExamples::bus),
+            new Example("SR Latch (NOR)", CircuitExamples::latch));
 
     private final CircuitDocument doc = new CircuitDocument();
 
@@ -53,6 +54,23 @@ final class CircuitExamples {
 
     private void output(String name, int x, int y, CircuitGate source) {
         gate(OUTPUT_TERMINAL_NODE, x, y, source).terminal().setName(name);
+    }
+
+    private void latch() {
+        var set = doc.add(BUTTON, 60, 350);
+        var reset = doc.add(BUTTON, 60, 80);
+        set.setLabel("Set");
+        reset.setLabel("Reset");
+        var q = doc.add(NOR, 330, 95);
+        var inverse = doc.add(NOR, 500, 335);
+        doc.connect(reset, q, 0);
+        doc.connect(set, inverse, 1);
+        // Drive Q low first for a reproducible initial state.
+        doc.connect(inverse, q, 1);
+        doc.connect(q, inverse, 0);
+        output("Q", 710, 95, q);
+        output("Q bar", 710, 335, inverse);
+        doc.add(NOTE, 270, 475).setLabel("Pulse Set or Reset, then release to hold.");
     }
 
     private void bus() {

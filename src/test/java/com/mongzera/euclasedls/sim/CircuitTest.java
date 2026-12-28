@@ -70,8 +70,8 @@ class CircuitTest {
         Gate a = circuit.addGate(new NotGate());
         Gate b = circuit.addGate(new NotGate());
         circuit.connect(a.getOutputNode(0), b.getInputNode(0));
-        assertThrows(IllegalArgumentException.class, () ->
-                circuit.connect(b.getOutputNode(0), a.getInputNode(0)));
+        circuit.connect(b.getOutputNode(0), a.getInputNode(0));
+        assertFalse(circuit.isUnstable());
         assertThrows(IllegalArgumentException.class, () ->
                 circuit.connect(circuit.getInputTerminal(0), b.getInputNode(0)));
         assertThrows(IllegalArgumentException.class, () ->

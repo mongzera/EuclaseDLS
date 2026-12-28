@@ -26,6 +26,30 @@ class EditorToolsTest {
     }
 
     @Test
+    void canvasDeleteRequiresConfirmationAndCanBeUndone() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var doc = new CircuitDocument();
+            var canvas = new CircuitCanvas(doc, ignored -> {}) {
+                boolean confirmed;
+                @Override boolean confirmDelete(int count) {
+                    assertEquals(2, count);
+                    return confirmed;
+                }
+            };
+            canvas.addGate(AND);
+            canvas.addGate(OR);
+            canvas.getActionMap().get("selectAll").actionPerformed(null);
+            canvas.getActionMap().get("deleteGate").actionPerformed(null);
+            assertEquals(2, doc.gates().size());
+            canvas.confirmed = true;
+            canvas.deleteSelection();
+            assertTrue(doc.gates().isEmpty());
+            canvas.history(true);
+            assertEquals(2, doc.gates().size());
+        });
+    }
+
+    @Test
     void undoRedoAndNewEditThroughMenus() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var doc = new CircuitDocument();

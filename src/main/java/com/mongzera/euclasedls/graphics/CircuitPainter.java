@@ -12,6 +12,7 @@ final class CircuitPainter {
     static final Color BACKGROUND = new Color(32, 33, 36);
     static final Color GRID = new Color(58, 60, 64);
     static final Color BUS = new Color(195, 151, 255);
+    static final Color UNSTABLE = new Color(255, 159, 67);
     static final Color HIGH = new Color(65, 220, 156);
     static final Color LOW = new Color(137, 147, 160);
     static final Color ACCENT = new Color(107, 166, 255);

@@ -159,6 +159,14 @@ public class CircuitCanvas extends JPanel {
         controller.addGate(CircuitGate.Kind.CUSTOM, definition);
     }
 
+    boolean confirmDelete(int count) {
+        String what = count == 1 ? "the selected component" : "all " + count + " selected components";
+        return JOptionPane.showOptionDialog(this,
+                "Delete " + what + " and attached wires from the canvas?\nYou can undo this with Ctrl+Z.",
+                "Delete selection", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, new String[]{"Delete", "Cancel"}, "Cancel") == 0;
+    }
+
     void deleteSelection() {
         controller.deleteSelection();
     }
@@ -186,13 +194,19 @@ public class CircuitCanvas extends JPanel {
     private final ArrayDeque<CircuitProject> redo = new ArrayDeque<>();
     private CircuitProject current;
 
+    void updateStability() {
+        putClientProperty("unstable", doc.gates().stream().anyMatch(CircuitGate::isUnstable));
+    }
+
     private void restartHistory() {
+        updateStability();
         undo.clear();
         redo.clear();
         current = CircuitProject.capture(doc, viewport.snapshot());
     }
 
     void recordEdit() {
+        updateStability();
         CircuitProject next = CircuitProject.capture(doc, viewport.snapshot());
         if (current.gates().equals(next.gates()) && current.wires().equals(next.wires())) return;
         undo.push(current);
@@ -212,6 +226,7 @@ public class CircuitCanvas extends JPanel {
         current = from.pop();
         controller.clearInteraction();
         doc.replaceWith(restored);
+        updateStability();
         repaint();
     }
 
@@ -260,6 +275,10 @@ public class CircuitCanvas extends JPanel {
                 Displays       BIN, DEC and HEX show unsigned values.
                 Splitter       Bus to individual bits. Combiner reverses this.
                 Edit menu      Group numbered pins when placing components (A0, A1, ...).
+
+                Feedback       Orange indicates a node hit the per-tick change limit.
+                               Change its input or disconnect the loop to retry.
+                NOR SR latch   Pulse Set or Reset separately. Both HIGH is invalid.
 
                 Push Button    Hold to drive HIGH. Release to return to LOW.
                 LED            Lights when the input is HIGH.
@@ -419,7 +438,9 @@ public class CircuitCanvas extends JPanel {
             boolean selected = controller.selectedWire == wire;
             boolean bus = wire.source.outputWidth(wire.output) > 1;
             var pin = wire.source.outputs[wire.source.outputStart(wire.output)];
-            g.setColor(selected ? CircuitPainter.ACCENT : bus ? CircuitPainter.BUS : CircuitPainter.signal(pin.getState()));
+            Color signal = bus ? CircuitPainter.BUS : CircuitPainter.signal(pin.getState());
+            if (wire.isUnstable()) signal = CircuitPainter.UNSTABLE;
+            g.setColor(selected ? CircuitPainter.ACCENT : signal);
             g.setStroke(new BasicStroke(selected ? 7f : bus ? 5f : 2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(path);
             Point dot = wire.junction();
@@ -451,6 +472,12 @@ public class CircuitCanvas extends JPanel {
                     selection.contains(gate),
                     doc
             );
+            if (gate.isUnstable()) {
+                Rectangle box = gate.bounds();
+                g.setColor(CircuitPainter.UNSTABLE);
+                g.setStroke(new BasicStroke(3));
+                g.drawRoundRect(box.x - 5, box.y - 5, box.width + 10, box.height + 10, 10, 10);
+            }
         }
     }
 }

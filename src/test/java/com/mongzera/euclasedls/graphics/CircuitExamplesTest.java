@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CircuitExamplesTest {
     @Test
     void examplesFitSmallCanvasAndComputeExpectedOutputs() {
-        assertEquals(9, CircuitExamples.ALL.size());
+        assertEquals(10, CircuitExamples.ALL.size());
         for (var example : CircuitExamples.ALL) {
             var project = example.project(600, 320);
             var view = project.view();
@@ -25,6 +25,16 @@ class CircuitExamplesTest {
                 continue;
             }
             var circuit = doc.toDefinition(example.name()).instantiate();
+            if (example.name().equals("SR Latch (NOR)")) {
+                for (int pin : new int[]{0, 1, 0, 1}) {
+                    circuit.getInputNode(pin).setStateOn();
+                    circuit.getInputNode(pin).setStateOff();
+                    assertEquals(1 - pin, circuit.getOutputNode(0).getState());
+                    assertEquals(pin, circuit.getOutputNode(1).getState());
+                    assertFalse(circuit.isUnstable());
+                }
+                continue;
+            }
             for (int bits = 0; bits < (1 << circuit.getInputNodeCount()); bits++) {
                 for (int i = 0; i < circuit.getInputNodeCount(); i++) {
                     circuit.getInputNode(i).setState((byte) ((bits >> i) & 1));

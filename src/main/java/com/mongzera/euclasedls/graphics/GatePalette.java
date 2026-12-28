@@ -2,6 +2,7 @@ package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.persistence.ComponentLibrary;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,13 +15,14 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
-public final class GatePalette extends JPanel {
+public class GatePalette extends JPanel {
 
     private final JTextField search = new JTextField();
     private final List<SlotButton> components = new ArrayList<>();
     private final JLabel empty = new JLabel("No matching components", SwingConstants.CENTER);
     private final JPanel slots;
     private final Map<Path, SlotButton> files = new LinkedHashMap<>();
+    private Path libraryDirectory;
     private final JButton refresh = new JButton("Refresh");
 
     @FunctionalInterface
@@ -101,6 +103,7 @@ public final class GatePalette extends JPanel {
     }
 
     void onRefresh(Path directory, Runnable action) {
+        libraryDirectory = directory.toAbsolutePath().normalize();
         refresh.setToolTipText("Reload components from " + directory);
         refresh.addActionListener(event -> action.run());
         refresh.setVisible(true);
@@ -110,19 +113,55 @@ public final class GatePalette extends JPanel {
         refresh.setEnabled(!busy);
     }
 
+    void registerSession(CircuitDefinition definition, CircuitCanvas canvas) {
+        registerCustom(null, definition, canvas);
+    }
+
     void registerFile(Path path, CircuitDefinition definition, CircuitCanvas canvas) {
-        Path file = path.toAbsolutePath().normalize();
+        registerCustom(path.toAbsolutePath().normalize(), definition, canvas);
+    }
+
+    private void registerCustom(Path file, CircuitDefinition definition, CircuitCanvas canvas) {
         SlotButton button = new SlotButton(definition.name(), GatePainter::drawCustom,
                 () -> canvas.addCircuit(definition));
-        button.setToolTipText(definition.name() + " - " + file);
-        SlotButton old = files.put(file, button);
-        if (old != null) components.remove(old);
+        if (file != null) {
+            SlotButton old = files.put(file, button);
+            if (old != null) components.remove(old);
+        }
+        boolean saved = file != null && file.getParent().equals(libraryDirectory);
+        String action = saved ? "Delete component" : "Remove from palette";
+        button.setToolTipText(definition.name() + " (right-click for options)" + (file == null ? "" : " - " + file));
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(action + "...").addActionListener(event -> {
+            String detail = saved ? "Move this file to the library's Deleted folder?\n" + file
+                    : file == null ? "This session-only definition will be removed."
+                    : "The original file will be kept.\n" + file;
+            if (!confirmRemoval(action, definition.name(), detail) || !components.contains(button)) return;
+            try {
+                if (saved) ComponentLibrary.archive(libraryDirectory, file);
+                if (file != null) files.remove(file);
+                components.remove(button);
+                filter();
+            } catch (IOException | SecurityException error) {
+                JOptionPane.showMessageDialog(this, error.getMessage(), "Cannot delete component",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        });
+        button.setComponentPopupMenu(menu);
         components.add(button);
         filter();
     }
 
+    boolean confirmRemoval(String action, String name, String detail) {
+        return JOptionPane.showOptionDialog(this,
+                action + " - " + name + "?\n" + detail + "\nPlaced components will stay on the canvas.",
+                action, JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, new String[]{action, "Cancel"}, "Cancel") == 0;
+    }
+
     void applyLibrary(Path directory, ComponentLibrary library, CircuitCanvas canvas) {
         Path root = directory.toAbsolutePath().normalize();
+        libraryDirectory = root;
         files.entrySet().removeIf(entry -> {
             if (!root.equals(entry.getKey().getParent())) return false;
             components.remove(entry.getValue());

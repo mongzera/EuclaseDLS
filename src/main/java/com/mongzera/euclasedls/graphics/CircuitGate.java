@@ -20,6 +20,7 @@ final class CircuitGate {
 
     final Kind kind;
     final GateDefinition definition;
+    private Circuit nested;
     final int bits;
     private List<Integer> inputWidths, outputWidths;
     final Node[] inputs;
@@ -90,6 +91,7 @@ final class CircuitGate {
             definition = kind == Kind.CUSTOM ? Objects.requireNonNull(custom)
                     : GateDefinition.Basic.valueOf(kind.name());
             Gate gate = definition.instantiate();
+            if (gate instanceof Circuit circuit) nested = circuit;
             inputs = gate.getInputNodes();
             outputs = new Node[gate.getOutputNodeCount()];
             for (int i = 0; i < outputs.length; i++) outputs[i] = gate.getOutputNode(i);
@@ -104,6 +106,12 @@ final class CircuitGate {
             width = 110;
             height = 76;
         }
+    }
+
+    boolean isUnstable() {
+        for (Node node : inputs) if (node.isUnstable()) return true;
+        for (Node node : outputs) if (node.isUnstable()) return true;
+        return nested != null && nested.isUnstable();
     }
 
     boolean numerical() { return kind == Kind.BINARY || kind == Kind.DECIMAL || kind == Kind.HEX; }
