@@ -1,7 +1,29 @@
-# Requires JDK 21, Maven and WiX 3 on PATH or in target/wix314.
-param([switch]$Offline)
+# Requires JDK 21 and Maven. Windows packaging also requires WiX 3.
+param([switch]$Offline, [switch]$JarOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+$maven = (Get-Command mvn.cmd -ErrorAction SilentlyContinue).Source
+if (!$maven) {
+    $maven = Get-ChildItem "$env:ProgramFiles/JetBrains/IntelliJ IDEA */plugins/maven-plugin/lib/maven3/bin/mvn.cmd" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+}
+if (!$maven) { throw 'Install Maven or add its bin directory to PATH.' }
+$options = @()
+if ($Offline) { $options += '-o' }
+if ($JarOnly) {
+    & $maven @options package "-Djava.awt.headless=true"
+    if ($LASTEXITCODE) { throw 'Maven build failed' }
+    return
+}
+
+$jpackage = "$env:JAVA_HOME/bin/jpackage.exe"
+if (!(Test-Path -LiteralPath $jpackage)) { throw 'Set JAVA_HOME to a JDK 21 installation with jpackage.' }
+$env:Path = "$PSScriptRoot\target\wix314;$env:Path"
+foreach ($tool in 'candle.exe','light.exe') {
+    if (!(Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "Missing $tool. Add WiX 3 to PATH or extract it to target\wix314. Use -JarOnly to skip packaging."
+    }
+}
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -52,15 +74,11 @@ $work = "$PSScriptRoot/target/package-$([guid]::NewGuid())"
 $dist = "$PSScriptRoot/target/dist"
 $icon = "$work/EuclaseDLS.ico"
 New-Item -ItemType Directory -Force -Path $work,$dist,"target/portable" | Out-Null
-$options = @()
-if ($Offline) { $options += '-o' }
-& mvn.cmd @options package org.apache.maven.plugins:maven-dependency-plugin:3.3.0:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=$work/input" "-Djava.awt.headless=true"
+& $maven @options package org.apache.maven.plugins:maven-dependency-plugin:3.3.0:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=$work/input" "-Djava.awt.headless=true"
 if ($LASTEXITCODE) { throw 'Maven build failed' }
 Copy-Item "target/$name.jar" "$work/input/"
 Write-LauncherIcon "$PSScriptRoot/src/main/resources/EuclaseDLSLogo.png" $icon
 
-$env:Path = "$PSScriptRoot\target\wix314;$env:Path"
-$jpackage = "$env:JAVA_HOME/bin/jpackage.exe"
 $common = @('--name', $name, '--app-version', '1.0.0', '--icon', $icon, '--vendor', 'Mongzera')
 & $jpackage @common --type app-image --dest $work --input "$work/input" --main-jar "$name.jar" `
     --main-class com.mongzera.euclasedls.Main --add-modules java.desktop,java.logging,jdk.charsets,jdk.crypto.ec,jdk.localedata,jdk.unsupported
@@ -71,3 +89,4 @@ if ($LASTEXITCODE) { throw 'Installer build failed' }
 Copy-Item "$work/$name-portable.zip" $dist -Force
 Copy-Item "$work/$name-1.0.0.exe" "$dist/$name.exe" -Force
 Copy-Item "$work/$name" "target/portable/" -Recurse -Force
+Write-Host "Installer and portable ZIP written to $dist"
