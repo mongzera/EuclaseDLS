@@ -14,6 +14,9 @@
 
 ## Inputs and indicators
 
+- **Timing controls** For oscillator and delay timing, type a whole number of milliseconds, drag the slider, or use **-** and **+** to adjust by 1 ms. Select **OK** to apply.
+- **Delay** Repeats each input transition after 500 ms by default. Right-click the block to select 1 to 10,000 ms in 1 ms steps. Changing the setting clears pending transitions and starts a new wait for the current input.
+- **Oscillator** Right-click to set HIGH and LOW durations from 1 to 10,000 ms each. Both default to 500 ms. Use arrow keys for 1 ms adjustments. The face shows the full cycle. Click to stop at LOW or resume. Component export exposes a clock input.
 - **Push Button** Hold to drive HIGH. Release to return to LOW.
 - **LED** Lights when the input is HIGH.
 - **7-Segment** Active HIGH. Pins a-f run clockwise from the top. Pin g is the middle.

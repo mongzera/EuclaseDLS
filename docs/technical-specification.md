@@ -27,6 +27,18 @@ This document describes the current desktop implementation. The Maven project ta
 
 A NOR SR latch can settle and hold state. An inverter fed back into itself can exhaust the limit. The limit is a heuristic, so a heavily switching acyclic path can also trigger it. Treat downstream values from a suspended signal as unreliable. A tick has no physical time unit, propagation delay, or periodic clock.
 
+## Oscillator terminals
+
+Each oscillator starts LOW. The placement fields `lowMillis` and `highMillis` each accept 1 to 10,000 ms and default to 500 ms. Their sum is the full cycle. Older projects convert each duration to the nearest millisecond on load. Changing timing restarts the current level. Stopping drives LOW. Project snapshots and clipboard copies preserve both durations and the run setting. Component export exposes a named clock input.
+
+A shared Swing timer samples elapsed time about every 16 ms and caps each update at 50 ms. Updates split at edge boundaries so downstream gates receive even pulses too short to display. Edges due together share a tick and leave history unchanged. A busy event thread can slow the clocks.
+
+## Delay nodes
+
+`DelayGate` implements a one-bit transport delay. Both edges of a short pulse are queued in order. Each delay starts LOW. The default is 500 ms. Right-clicking the block changes the duration in 1 ms steps from 1 to 10,000 ms. Changing it discards pending transitions and resamples the current input.
+
+The shared timer runs whenever a delay is present, including inside a custom component. `DelayGate.advance` advances all delays to each due instant before applying their outputs in a simulation tick. This keeps chained delays independent of placement order. Timing follows the same elapsed-time cap as oscillators. Projects and clipboard copies preserve `delayMillis`. Rebuilding a circuit reconstructs the queue from current inputs and discards in-flight pulses.
+
 ## Wiring, hierarchy and buses
 
 - The editor checks placement membership, port indices, equal widths, and a single driver per target port. An output can fan out to multiple inputs. A bus wire expands to one link per source bit.
@@ -59,7 +71,7 @@ A minimal one-bit pass-through connects the first input to the first output dire
 | `name` | Nonblank circuit name. |
 | `inputs`, `outputs` | Ordered bit labels. Position determines the zero-based pin index. |
 | `inputWidths`, `outputWidths` | Optional arrays. Each width is 1?32 and each array must cover its corresponding labels exactly. Omission gives scalar ports. |
-| `components` | Each entry has a local `id` and a `type` from `GateDefinition.Basic`, or `CIRCUIT` with an embedded `definition`. |
+| `components` | Each entry has a local `id` and a `type` from `GateDefinition.Basic`, `DELAY` with integer `delayMillis`, or `CIRCUIT` with an embedded `definition`. |
 | `connections` | Source ID and output bit index paired with target ID and input bit index. The reserved endpoints `$input` and `$output` refer to the enclosing circuit. |
 
 `CircuitJson` uses strict Gson parsing and validates by instantiating the definition. Export requires at least one output terminal and every exposed output must be connected. Buttons become inputs. Indicators, notes and coordinates stay in the editor. See the [4-bit adder](../examples/components/4-bit%20Adder.json) for a larger example.

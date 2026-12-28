@@ -5,8 +5,13 @@ import com.mongzera.euclasedls.sim.gates.*;
 import java.util.function.Supplier;
 
 /** Each placement gets a fresh gate, including all nested state. */
-public sealed interface GateDefinition permits GateDefinition.Basic, CircuitDefinition {
+public sealed interface GateDefinition permits GateDefinition.Basic, GateDefinition.Delay, CircuitDefinition {
     Gate instantiate();
+
+    record Delay(int millis) implements GateDefinition {
+        public Delay { DelayGate.validate(millis); }
+        @Override public DelayGate instantiate() { return new DelayGate(millis); }
+    }
 
     enum Basic implements GateDefinition {
         AND(AndGate::new), OR(OrGate::new), XOR(XorGate::new),

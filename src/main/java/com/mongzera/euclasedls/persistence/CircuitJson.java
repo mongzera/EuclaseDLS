@@ -62,6 +62,9 @@ public final class CircuitJson {
             if (gate instanceof CircuitDefinition child) {
                 part.addProperty("type", "CIRCUIT");
                 part.add("definition", encode(child));
+            } else if (gate instanceof GateDefinition.Delay delay) {
+                part.addProperty("type", "DELAY");
+                part.addProperty("delayMillis", delay.millis());
             } else {
                 part.addProperty("type", ((GateDefinition.Basic) gate).name());
             }
@@ -81,9 +84,11 @@ public final class CircuitJson {
             JsonObject part = item.getAsJsonObject();
             String id = text(field(part, "id"));
             String type = text(field(part, "type"));
-            GateDefinition gate = type.equals("CIRCUIT")
-                    ? decode(field(part, "definition").getAsJsonObject())
-                    : GateDefinition.Basic.valueOf(type);
+            GateDefinition gate = switch (type) {
+                case "CIRCUIT" -> decode(field(part, "definition").getAsJsonObject());
+                case "DELAY" -> new GateDefinition.Delay(number(part, "delayMillis"));
+                default -> GateDefinition.Basic.valueOf(type);
+            };
             if (components.put(id, gate) != null) throw new IllegalArgumentException("Duplicate ID " + id);
         }
         List<Connection> connections = new ArrayList<>();

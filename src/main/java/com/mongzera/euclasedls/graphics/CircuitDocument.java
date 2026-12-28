@@ -137,7 +137,7 @@ final class CircuitDocument {
             } else {
                 String id = "g" + components.size();
                 ids.put(gate, id);
-                components.put(id, gate.definition);
+                components.put(id, gate.exportDefinition());
             }
         }
         if (outputs.isEmpty()) throw new IllegalArgumentException("Add an output terminal first.");

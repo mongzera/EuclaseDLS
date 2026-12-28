@@ -1,5 +1,7 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.sim.gates.DelayGate;
+import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
 import com.mongzera.euclasedls.sim.circuit.Bus;
 import com.mongzera.euclasedls.sim.nodes.Node;
@@ -89,6 +91,28 @@ public class CircuitMouseController extends MouseAdapter {
                     return;
                 }
                 if (gate.bounds().contains(mouse)) break;
+            }
+        }
+
+        if (SwingUtilities.isRightMouseButton(e)) {
+            for (CircuitGate gate : doc.gates().reversed()) {
+                if (!gate.bounds().contains(mouse)) continue;
+                if (gate.terminal() instanceof OscillatorNode clock) {
+                    editClock(clock);
+                    return;
+                }
+                if (gate.kind == CircuitGate.Kind.DELAY &&
+                        gate.worldBounds(new Rectangle(18, 10, 74, 56)).contains(mouse)) {
+                    int initial = gate.delayMillis();
+                    int chosen = editDelay(initial);
+                    if (chosen != initial) {
+                        gate.restoreDelay(chosen);
+                        canvas.recordEdit();
+                        status.accept("Delay set to " + gate.delayMillis() + " ms.");
+                    }
+                    return;
+                }
+                break;
             }
         }
 
@@ -394,6 +418,11 @@ public class CircuitMouseController extends MouseAdapter {
                 Rectangle switchBounds = gate.worldBounds(new Rectangle(15, 15, 50, 46));
                 if (switchBounds.contains(mouse)) {
 
+                    if (gate.outputs[0] instanceof OscillatorNode clock) {
+                        clock.setRunning(!clock.isRunning());
+                        status.accept(clock.isRunning() ? "Clock running with a " + (clock.highMillis() + clock.lowMillis()) + " ms cycle." : "Clock paused at LOW.");
+                        return;
+                    }
                     if (gate.kind == CircuitGate.Kind.BUTTON) {
                         pressedButton = gate;
                         gate.outputs[0].setStateOn();
@@ -492,6 +521,39 @@ public class CircuitMouseController extends MouseAdapter {
     // --------------------------------------------------
     // Editor actions
     // --------------------------------------------------
+
+    private void editClock(OscillatorNode clock) {
+        var high = new TimingControl("HIGH duration", clock.highMillis(), OscillatorNode.MAX_MILLIS);
+        var low = new TimingControl("LOW duration", clock.lowMillis(), OscillatorNode.MAX_MILLIS);
+        JLabel cycle = new JLabel("", SwingConstants.CENTER);
+        Runnable preview = () -> cycle.setText("Full cycle = " + (high.value() + low.value()) + " ms");
+        high.slider.addChangeListener(event -> preview.run());
+        low.slider.addChangeListener(event -> preview.run());
+        preview.run();
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.add(high, BorderLayout.NORTH);
+        panel.add(low, BorderLayout.CENTER);
+        panel.add(cycle, BorderLayout.SOUTH);
+        if (!confirmTiming("Oscillator timing", panel, high, low)) return;
+        clock.setTiming(high.value(), low.value());
+        canvas.recordEdit();
+        status.accept("Clock set to " + clock.highMillis() + " ms HIGH, " + clock.lowMillis() + " ms LOW.");
+    }
+
+    private int editDelay(int initial) {
+        var delay = new TimingControl("Delay", initial, DelayGate.MAX_MILLIS);
+        return confirmTiming("Signal delay", delay, delay) ? delay.value() : initial;
+    }
+
+    private boolean confirmTiming(String title, JPanel panel, TimingControl... controls) {
+        while (JOptionPane.showConfirmDialog(canvas, panel, title,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            if (java.util.Arrays.stream(controls).allMatch(TimingControl::validInput)) return true;
+            JOptionPane.showMessageDialog(canvas, "Enter a whole number from 1 to 10,000 ms.",
+                    title, JOptionPane.WARNING_MESSAGE);
+        }
+        return false;
+    }
 
     public void addGate(CircuitGate.Kind kind) {
 

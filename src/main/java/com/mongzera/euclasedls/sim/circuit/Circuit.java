@@ -2,6 +2,7 @@ package com.mongzera.euclasedls.sim.circuit;
 
 import com.mongzera.euclasedls.sim.NodeLink;
 import com.mongzera.euclasedls.sim.gates.Gate;
+import com.mongzera.euclasedls.sim.gates.DelayGate;
 import com.mongzera.euclasedls.sim.nodes.Node;
 import com.mongzera.euclasedls.sim.nodes.NodeType;
 
@@ -62,6 +63,13 @@ public final class Circuit extends Gate {
             internalPins.add(gate.getOutputNode(i));
         }
         return gate;
+    }
+
+    public void collectDelays(List<DelayGate> delays) {
+        for (Gate gate : gates) {
+            if (gate instanceof DelayGate delay) delays.add(delay);
+            if (gate instanceof Circuit child) child.collectDelays(delays);
+        }
     }
 
     private boolean contains(Circuit circuit) {

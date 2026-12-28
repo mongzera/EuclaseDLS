@@ -1,5 +1,7 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
+import com.mongzera.euclasedls.sim.gates.DelayGate;
 import com.mongzera.euclasedls.sim.circuit.*;
 import com.mongzera.euclasedls.sim.gates.Gate;
 import com.mongzera.euclasedls.sim.nodes.Node;
@@ -11,8 +13,8 @@ import java.util.Objects;
 
 /** Visual placement and references to the real simulation nodes. */
 final class CircuitGate {
-    enum Kind { INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT, CUSTOM, NOTE,
-        BUFFER, HIGH, LOW, BUTTON, LED, SEVEN_SEGMENT, BUS_INPUT, BUS_OUTPUT, BINARY, DECIMAL, HEX }
+    enum Kind { OSCILLATOR_TERMINAL_NODE, INPUT_TERMINAL_NODE, OUTPUT_TERMINAL_NODE, AND, OR, XOR, XNOR, NAND, NOR, NOT, CUSTOM, NOTE,
+        DELAY, BUFFER, HIGH, LOW, BUTTON, LED, SEVEN_SEGMENT, BUS_INPUT, BUS_OUTPUT, BINARY, DECIMAL, HEX }
     static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 13);
     private static final FontRenderContext METRICS = new FontRenderContext(null, true, true);
     private static int inputTerminalNodeCount;
@@ -21,6 +23,7 @@ final class CircuitGate {
     final Kind kind;
     final GateDefinition definition;
     private Circuit nested;
+    private DelayGate delay;
     final int bits;
     private List<Integer> inputWidths, outputWidths;
     final Node[] inputs;
@@ -76,8 +79,14 @@ final class CircuitGate {
             return;
         }
         if (isInputTerminal()) {
-            InputTerminalNode node = new InputTerminalNode();
-            node.setName((kind == Kind.BUTTON ? "Button " : "Input Terminal ") + inputTerminalNodeCount++);
+            InputTerminalNode node = kind == Kind.OSCILLATOR_TERMINAL_NODE
+                    ? new OscillatorNode() : new InputTerminalNode();
+            String prefix = switch (kind) {
+                case BUTTON -> "Button ";
+                case OSCILLATOR_TERMINAL_NODE -> "Clock ";
+                default -> "Input Terminal ";
+            };
+            node.setName(prefix + inputTerminalNodeCount++);
             inputs = new Node[0];
             outputs = new Node[]{node};
             definition = null;
@@ -89,9 +98,11 @@ final class CircuitGate {
             definition = null;
         } else {
             definition = kind == Kind.CUSTOM ? Objects.requireNonNull(custom)
+                    : kind == Kind.DELAY ? new GateDefinition.Delay(DelayGate.DEFAULT_MS)
                     : GateDefinition.Basic.valueOf(kind.name());
             Gate gate = definition.instantiate();
             if (gate instanceof Circuit circuit) nested = circuit;
+            if (gate instanceof DelayGate timed) delay = timed;
             inputs = gate.getInputNodes();
             outputs = new Node[gate.getOutputNodeCount()];
             for (int i = 0; i < outputs.length; i++) outputs[i] = gate.getOutputNode(i);
@@ -106,6 +117,21 @@ final class CircuitGate {
             width = 110;
             height = 76;
         }
+    }
+
+    Integer delayMillis() { return delay == null ? null : delay.delayMillis(); }
+
+    void restoreDelay(Integer millis) {
+        if (delay != null && millis != null) delay.setDelayMillis(millis);
+    }
+
+    GateDefinition exportDefinition() {
+        return delay == null ? definition : new GateDefinition.Delay(delay.delayMillis());
+    }
+
+    void collectDelays(List<DelayGate> delays) {
+        if (delay != null) delays.add(delay);
+        if (nested != null) nested.collectDelays(delays);
     }
 
     boolean isUnstable() {
@@ -165,7 +191,32 @@ final class CircuitGate {
     }
 
     boolean isInputTerminal() {
-        return kind == Kind.INPUT_TERMINAL_NODE || kind == Kind.BUTTON || kind == Kind.BUS_INPUT;
+        return kind == Kind.INPUT_TERMINAL_NODE || kind == Kind.OSCILLATOR_TERMINAL_NODE
+                || kind == Kind.BUTTON || kind == Kind.BUS_INPUT;
+    }
+
+    // Save the clock control, never its transient phase.
+    Integer highMillis() {
+        return terminal() instanceof OscillatorNode clock ? clock.highMillis() : null;
+    }
+
+    Integer lowMillis() {
+        return terminal() instanceof OscillatorNode clock ? clock.lowMillis() : null;
+    }
+
+    void restoreTiming(Integer high, Integer low) {
+        if (terminal() instanceof OscillatorNode clock)
+            clock.setTiming(high == null ? 500 : high, low == null ? 500 : low);
+    }
+
+    Byte switchState() {
+        if (terminal() instanceof OscillatorNode clock) return (byte) (clock.isRunning() ? 1 : 0);
+        return kind == Kind.INPUT_TERMINAL_NODE ? outputs[0].getState() : null;
+    }
+
+    void restoreSwitch(byte state) {
+        if (terminal() instanceof OscillatorNode clock) clock.setRunning(state == 1);
+        else if (kind == Kind.INPUT_TERMINAL_NODE) outputs[0].setState(state);
     }
 
     boolean isDisplay() {
@@ -174,7 +225,7 @@ final class CircuitGate {
 
     TerminalNode terminal() {
         return switch (kind) {
-            case INPUT_TERMINAL_NODE, BUTTON, BUS_INPUT -> (TerminalNode) outputs[0];
+            case INPUT_TERMINAL_NODE, OSCILLATOR_TERMINAL_NODE, BUTTON, BUS_INPUT -> (TerminalNode) outputs[0];
             case OUTPUT_TERMINAL_NODE, BUS_OUTPUT -> (TerminalNode) inputs[0];
             default -> null;
         };

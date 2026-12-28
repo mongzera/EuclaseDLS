@@ -36,6 +36,12 @@ To try a larger design, use **Load Component** with the [4-bit adder](examples/c
 | Undo or redo | Ctrl+Z or Ctrl+Y. |
 | Open shortcuts | F1 |
 
+For a blinking light, connect **OSCILLATOR** to **LED**. Right-click the oscillator to set HIGH and LOW independently from 1 to 10,000 ms each. Both default to 500 ms. For a short flash every 1,000 ms, use 100 ms HIGH and 900 ms LOW. The face displays the full cycle. Left-click to stop at LOW or resume.
+
+For oscillator and delay timing, type a whole number of milliseconds, drag the slider, or use **-** and **+** to adjust by 1 ms. Select **OK** to apply.
+
+To see a delay, wire a push button directly to one LED and through **DELAY** to a second LED. Press and release the button. The second LED repeats the pulse 500 ms later. Right-click the delay block to choose 1 to 10,000 ms in 1 ms steps.
+
 Use splitters and combiners for **2?32 bit buses**. Bus inputs accept decimal, binary (`0b1010`), and hexadecimal (`0xA`). The built-in examples include a bus and an SR latch. Orange signals indicate that propagation reached a per-node limit. Change an input or disconnect the feedback path to retry.
 
 ## Files and recovery

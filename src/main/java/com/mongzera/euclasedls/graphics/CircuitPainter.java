@@ -1,5 +1,6 @@
 package com.mongzera.euclasedls.graphics;
 
+import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
 import com.mongzera.euclasedls.sim.circuit.TerminalNode;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
 import com.mongzera.euclasedls.sim.nodes.State;
@@ -172,7 +173,7 @@ final class CircuitPainter {
             Graphics2D g, CircuitGate gate) {
 
         if (gate.kind == CircuitGate.Kind.BUFFER) return;
-        String name = gate.kind.name();
+        String name = gate.kind == CircuitGate.Kind.DELAY ? gate.delayMillis() + " ms" : gate.kind.name();
 
         g.setColor(TEXT);
         g.setFont(new Font(
@@ -324,7 +325,10 @@ final class CircuitPainter {
         g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 24));
 
         String value = gate.kind == CircuitGate.Kind.BUTTON ? "PUSH" : high ? "1" : "0";
-        if (gate.kind == CircuitGate.Kind.BUTTON) g.setFont(CircuitGate.LABEL);
+        if (gate.outputs[0] instanceof OscillatorNode clock) {
+            value = clock.isRunning() ? (clock.highMillis() + clock.lowMillis()) + " ms" : "Off";
+            g.setFont(CircuitGate.LABEL.deriveFont(value.length() >= 7 ? 9f : 11f));
+        } else if (gate.kind == CircuitGate.Kind.BUTTON) g.setFont(CircuitGate.LABEL);
         FontMetrics fm = g.getFontMetrics();
 
         g.drawString(value, 40 - fm.stringWidth(value) / 2, 46);

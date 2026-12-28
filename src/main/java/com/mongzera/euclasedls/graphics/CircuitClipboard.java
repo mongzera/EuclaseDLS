@@ -18,7 +18,7 @@ final class CircuitClipboard {
             String label,
             int turns,
             int bits, long word,
-            byte terminalState
+            Byte terminalState, Integer highMillis, Integer lowMillis, Integer delayMillis
     ) {}
 
     private record WireSnapshot(
@@ -88,9 +88,7 @@ final class CircuitClipboard {
                     inputStates,
                     gate.label(), gate.turns, gate.bits,
                     gate.kind == CircuitGate.Kind.BUS_INPUT ? Bus.read(gate.outputs, 0, gate.bits) : 0,
-                    gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE
-                            ? gate.outputs[0].getState()
-                            : State.OFF
+                    gate.switchState(), gate.highMillis(), gate.lowMillis(), gate.delayMillis()
             ));
         }
 
@@ -137,18 +135,15 @@ final class CircuitClipboard {
                 );
             }
 
+            gate.restoreTiming(snapshot.highMillis(), snapshot.lowMillis());
+            gate.restoreDelay(snapshot.delayMillis());
             gate.turns = snapshot.turns();
             if (snapshot.label() != null) gate.setLabel(snapshot.label());
 
             if (gate.kind == CircuitGate.Kind.BUS_INPUT) Bus.write(gate.outputs, 0, gate.bits, snapshot.word());
 
             // Restore external terminal state
-            if (gate.kind == CircuitGate.Kind.INPUT_TERMINAL_NODE) {
-
-                gate.outputs[0].setState(
-                        snapshot.terminalState()
-                );
-            }
+            if (snapshot.terminalState() != null) gate.restoreSwitch(snapshot.terminalState());
 
             created.add(gate);
         }

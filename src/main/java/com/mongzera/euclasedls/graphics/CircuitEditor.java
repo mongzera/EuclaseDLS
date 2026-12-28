@@ -246,6 +246,14 @@ public final class CircuitEditor {
         );
 
         palette.addSlot(
+                "OSCILLATOR",
+                DevicePainter.sourceIcon("CLK", CircuitPainter.ACCENT),
+                () -> canvas.addGate(
+                        CircuitGate.Kind.OSCILLATOR_TERMINAL_NODE
+                )
+        );
+
+        palette.addSlot(
                 "NOT",
                 GatePainter::drawNot,
                 () -> canvas.addGate(
@@ -301,6 +309,7 @@ public final class CircuitEditor {
                 )
         );
 
+        palette.addSlot("DELAY", GatePainter::drawCustom, () -> canvas.addGate(CircuitGate.Kind.DELAY));
         palette.addSlot("BUFFER", GatePainter::drawBuffer, () -> canvas.addGate(CircuitGate.Kind.BUFFER));
         palette.addSlot("HIGH", DevicePainter.sourceIcon("1", CircuitPainter.HIGH),
                 () -> canvas.addGate(CircuitGate.Kind.HIGH));
