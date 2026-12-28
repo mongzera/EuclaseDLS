@@ -1,0 +1,81 @@
+# EuclaseDLS technical specification
+
+[README](../README.md) ? [Decision record](decisions.md) ? [Java source](../src/main/java/com/mongzera/euclasedls/)
+
+This document describes the current desktop implementation. The Maven project targets Java 21. Project files and component files each carry their own format version, currently 1.
+
+## Runtime boundaries
+
+| Package | Responsibility | Principal types |
+| --- | --- | --- |
+| `sim.nodes`, `sim.gates` | Binary state, listeners, primitive operations | `Node`, `Gate`, `PrimitiveGate` |
+| `sim` | Event delivery and signal resolution | `SimulationEngine`, `NodeLink` |
+| `sim.circuit` | Hierarchy, named terminals, bus grouping, standard circuits | `CircuitDefinition`, `Circuit`, `TerminalNode`, `Bus`, `StandardCircuits` |
+| `persistence` | Component encoding, validation, discovery and archival | `CircuitJson`, `ComponentLibrary` |
+| `graphics` | Editor state, actions, project persistence and Graphics2D painting | `CircuitEditor`, `CircuitCanvas`, `CircuitDocument`, `CircuitProject` |
+
+`Main` schedules editor creation on the Swing event dispatch thread. FlatLaf supplies the Darcula theme. The simulator can run without Swing. Drive each live graph from one thread at a time. The thread-local queue scopes a tick to its caller and provides no cross-thread synchronization.
+
+## Signal propagation
+
+1. A node stores a binary byte. Writing zero gives LOW and any nonzero byte gives HIGH. A stable node ignores writes of its existing value. Registering a listener synchronizes it with the current state.
+2. An outer `SimulationEngine.tick(writes)` runs the writes, then drains an `ArrayDeque` in FIFO order. Nested ticks run their writes immediately and share the active queue. Each accepted change schedules its listeners with the captured value.
+3. `NodeLink` responds to emitter changes by reading the current emitter states. Any HIGH emitter resolves HIGH. With no HIGH emitters the result is LOW. Receivers follow that result. A receiver change cannot drive the link.
+4. Gate evaluations can enqueue further notifications. Once the outer call returns, all queued work has run. The return value counts nodes suspended in that tick. A nested call only sees the count so far.
+
+**Feedback limit.** Each node accepts up to 64 changes in a tick. The next attempted transition is rejected. The node keeps its last value, reports suspension once, and ignores further writes for that tick. Other nodes continue processing. An unstable marker remains until the node is driven again in a later tick. The editor uses orange to warn about instability.
+
+A NOR SR latch can settle and hold state. An inverter fed back into itself can exhaust the limit. The limit is a heuristic, so a heavily switching acyclic path can also trigger it. Treat downstream values from a suspended signal as unreliable. A tick has no physical time unit, propagation delay, or periodic clock.
+
+## Wiring, hierarchy and buses
+
+- The editor checks placement membership, port indices, equal widths, and a single driver per target port. An output can fan out to multiple inputs. A bus wire expands to one link per source bit.
+- `CircuitDefinition` holds ordered terminal names, port widths, local component IDs and connections. Instantiation creates fresh gates and terminals. Separate placements can share a definition while retaining independent state.
+- `Circuit` acts as a gate. Its named input and output terminals bridge the boundary. Signal feedback is allowed. Recursive containment, duplicate gates, invalid endpoints and multiple drivers for a circuit input endpoint are rejected.
+- A scalar port has width 1. Buses contain 2?32 consecutive nodes, least significant bit first. `Bus.write` batches updates in one tick and rejects unsigned values outside the width. `Bus.read` returns a Java `long` so all unsigned 32-bit values fit.
+- Splitters and combiners preserve bit indices. For example, widths `[4, 4, 1]` group nine logical inputs into two operands and a carry. The carry is logical bit index 8 and visible port index 2.
+
+## Component JSON v1
+
+A minimal one-bit pass-through connects the first input to the first output directly.
+
+```json
+{
+  "version": 1,
+  "circuit": {
+    "name": "Pass",
+    "inputs": ["A"],
+    "outputs": ["Y"],
+    "components": [],
+    "connections": [
+      { "source": "$input", "output": 0, "target": "$output", "input": 0 }
+    ]
+  }
+}
+```
+
+| Field | Contract |
+| --- | --- |
+| `name` | Nonblank circuit name. |
+| `inputs`, `outputs` | Ordered bit labels. Position determines the zero-based pin index. |
+| `inputWidths`, `outputWidths` | Optional arrays. Each width is 1?32 and each array must cover its corresponding labels exactly. Omission gives scalar ports. |
+| `components` | Each entry has a local `id` and a `type` from `GateDefinition.Basic`, or `CIRCUIT` with an embedded `definition`. |
+| `connections` | Source ID and output bit index paired with target ID and input bit index. The reserved endpoints `$input` and `$output` refer to the enclosing circuit. |
+
+`CircuitJson` uses strict Gson parsing and validates by instantiating the definition. Export requires at least one output terminal and every exposed output must be connected. Buttons become inputs. Indicators, notes and coordinates stay in the editor. See the [4-bit adder](../examples/components/4-bit%20Adder.json) for a larger example.
+
+The library scans JSON files directly inside the components folder. Invalid entries produce diagnostics while valid files remain available. A refresh replaces library entries by path. The archive directory is outside the scan. Repeated deletions use distinct filenames.
+
+## Editable projects and history
+
+`CircuitProject` serializes a version, viewport, ordered `gates` and `wires` to a `.euclase` file. Placements carry kind, position, label, rotation, optional custom definition and applicable input, switch or bus values. A wire references source and target placement indices and their visible port indices. Reordering placements requires remapping wire references.
+
+Driven input values are recomputed when connections are restored. A project records the design and input settings. It does not checkpoint pending events or guarantee restoration of a feedback loop?s internal state.
+
+`CircuitCanvas` uses project snapshots for Undo and Redo, retaining up to 100 undo entries. A fresh edit clears redo history. `ProjectMenu` tracks a save checkpoint. Palette files and Help edits are outside canvas history.
+
+## Distribution and verification
+
+[Windows packaging](../package-windows.ps1) reads the Maven version, bundles runtime dependencies, generates a multi-size ICO from the PNG logo, and uses JDK 21 jpackage for the application image and installer. WiX 3 builds the installer. The portable ZIP includes the application image. CommonMark renders bundled or user-edited Help pages.
+
+Run `mvn test "-Djava.awt.headless=true"`. The [simulation tests](../src/test/java/com/mongzera/euclasedls/sim/) cover gates, links, hierarchy and queue behavior. The [editor tests](../src/test/java/com/mongzera/euclasedls/graphics/) cover wiring, buses, examples, feedback, projects, history, library and Help. Separately check the installed app, icons, dialogs and pointer interactions on Windows when changing packaging or presentation.
