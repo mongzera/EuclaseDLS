@@ -9,7 +9,7 @@ This document describes the current desktop implementation. The Maven project ta
 | Package | Responsibility | Principal types |
 | --- | --- | --- |
 | `sim.nodes`, `sim.gates` | Binary state, listeners, primitive operations | `Node`, `Gate`, `PrimitiveGate` |
-| `sim` | Event delivery and signal resolution | `SimulationEngine`, `NodeLink` |
+| `sim` | Event delivery and signal resolution | `SimulationEngine`, `SimulationClock`, `NodeLink` |
 | `sim.circuit` | Hierarchy, named terminals, bus grouping, standard circuits | `CircuitDefinition`, `Circuit`, `TerminalNode`, `Bus`, `StandardCircuits` |
 | `persistence` | Component encoding, validation, discovery and archival | `CircuitJson`, `ComponentLibrary` |
 | `graphics` | Editor state, actions, project persistence and Graphics2D painting | `CircuitEditor`, `CircuitCanvas`, `CircuitDocument`, `CircuitProject` |
@@ -26,6 +26,12 @@ This document describes the current desktop implementation. The Maven project ta
 **Feedback limit.** Each node accepts up to 64 changes in a tick. The next attempted transition is rejected. The node keeps its last value, reports suspension once, and ignores further writes for that tick. Other nodes continue processing. An unstable marker remains until the node is driven again in a later tick. The editor uses orange to warn about instability.
 
 A NOR SR latch can settle and hold state. An inverter fed back into itself can exhaust the limit. The limit is a heuristic, so a heavily switching acyclic path can also trigger it. Treat downstream values from a suspended signal as unreliable. A tick has no physical time unit, propagation delay, or periodic clock.
+
+## Advancing simulated time
+
+`SimulationClock.advance(milliseconds)` takes elapsed time from its caller and returns whether any timed outputs changed. It advances delays up to each oscillator edge, then batches coincident oscillator transitions in one `SimulationEngine.tick`. A headless caller can supply an exact interval. The Swing canvas supplies wall-clock intervals and requests repaints.
+
+`CircuitDocument.simulationClock()` gathers live oscillator and delay instances, including delays in nested circuits. Rebuild the device list after changing the graph. Elapsed phase and pending edges belong to the live devices, so refreshing the list preserves them.
 
 ## Oscillator terminals
 
@@ -79,6 +85,10 @@ A minimal one-bit pass-through connects the first input to the first output dire
 The library scans JSON files directly inside the components folder. Invalid entries produce diagnostics while valid files remain available. A refresh replaces library entries by path. The archive directory is outside the scan. Repeated deletions use distinct filenames.
 
 ## Editable projects and history
+
+`CircuitSnapshot` captures a whole graph or selection. Each placement carries an immutable `ComponentConfig` for its device settings. The clipboard uses selection-relative coordinates and retains only wires with both endpoints selected. Project history uses world coordinates. Both restore through `CircuitSnapshot.place`, creating fresh devices before reconnecting wires.
+
+`CircuitProject` pairs a snapshot with a viewport. Its private file records map typed settings to the flat version 1 JSON fields and handle older oscillator settings.
 
 `CircuitProject` serializes a version, viewport, ordered `gates` and `wires` to a `.euclase` file. Placements carry kind, position, label, rotation, optional custom definition and applicable input, switch or bus values. A wire references source and target placement indices and their visible port indices. Reordering placements requires remapping wire references.
 

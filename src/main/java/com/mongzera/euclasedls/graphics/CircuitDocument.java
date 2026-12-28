@@ -1,6 +1,9 @@
 package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.sim.NodeLink;
+import com.mongzera.euclasedls.sim.SimulationClock;
+import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
+import com.mongzera.euclasedls.sim.gates.DelayGate;
 import com.mongzera.euclasedls.sim.nodes.Node;
 import com.mongzera.euclasedls.sim.nodes.State;
 import com.mongzera.euclasedls.sim.circuit.*;
@@ -17,6 +20,16 @@ final class CircuitDocument {
     private final List<CircuitGate> gates = new ArrayList<>();
     private final List<CircuitWire> wires = new ArrayList<>();
     private final Map<Node, NodeLink> nets = new IdentityHashMap<>();
+
+    SimulationClock simulationClock() {
+        List<OscillatorNode> clocks = new ArrayList<>();
+        List<DelayGate> delays = new ArrayList<>();
+        for (CircuitGate gate : gates) {
+            gate.collectDelays(delays);
+            if (gate.terminal() instanceof OscillatorNode clock) clocks.add(clock);
+        }
+        return new SimulationClock(clocks, delays);
+    }
 
     List<CircuitGate> gates() { return Collections.unmodifiableList(gates); }
     List<CircuitWire> wires() { return Collections.unmodifiableList(wires); }

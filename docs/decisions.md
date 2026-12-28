@@ -65,3 +65,15 @@ Markdown keeps guides, shortcuts and author information editable outside Java so
 Windows builds derive filenames from the Maven version and icons from the same PNG used by Swing. A clean build previously lost WiX when the build output directory disappeared. The build now caches a checksum-verified WiX download under `.tools/`.
 
 **Consequence.** Local Help overrides can hide updated defaults. Offline packaging requires a populated Maven cache and available WiX tools. The JAR-only build remains available without WiX.
+
+## 11. Separate elapsed time from signal settling
+
+Phase 12A moved oscillator and delay scheduling into `SimulationClock`. The editor owns the Swing timer and limits elapsed wall time after a stall. Headless tests advance simulated time directly. Each edge still uses the existing queue to settle signal changes.
+
+**Consequence.** Changing display refresh behavior leaves device timing rules in one place. The editor must refresh the clock's device list when the circuit changes.
+
+## 12. Share placement snapshots across editing operations
+
+Phases 12B and 12C replaced duplicate clipboard and project capture logic with typed component settings and a shared graph snapshot. A selection uses a different coordinate origin and excludes external wires. The project codec keeps existing version 1 field names.
+
+**Consequence.** A new device setting needs a typed representation and a file mapping. Clipboard, Undo and Redo all use the same restore path. Pending transitions remain runtime state.

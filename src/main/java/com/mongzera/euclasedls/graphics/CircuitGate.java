@@ -206,7 +206,8 @@ final class CircuitGate {
 
     void restoreTiming(Integer high, Integer low) {
         if (terminal() instanceof OscillatorNode clock)
-            clock.setTiming(high == null ? 500 : high, low == null ? 500 : low);
+            clock.setTiming(high == null ? OscillatorNode.DEFAULT_MILLIS : high,
+                    low == null ? OscillatorNode.DEFAULT_MILLIS : low);
     }
 
     Byte switchState() {

@@ -4,14 +4,17 @@ import com.google.gson.*;
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport.View;
 import com.mongzera.euclasedls.persistence.CircuitJson;
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
-import com.mongzera.euclasedls.sim.circuit.Bus;
+import com.mongzera.euclasedls.sim.gates.DelayGate;
+import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
+import com.mongzera.euclasedls.graphics.CircuitSnapshot.Placement;
+import com.mongzera.euclasedls.graphics.CircuitSnapshot.Wire;
 
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 
 /** Editable workspace. Wires reference placements by their index in drawing order. */
-record CircuitProject(int version, View view, List<Placement> gates, List<Wire> wires) {
+record CircuitProject(View view, CircuitSnapshot circuit) {
     private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT)
             .registerTypeAdapter(CircuitDefinition.class, (JsonSerializer<CircuitDefinition>)
                     (definition, type, context) -> CircuitJson.encode(definition))
@@ -19,101 +22,76 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
                     (element, type, context) -> CircuitJson.decode(element.getAsJsonObject()))
             .setPrettyPrinting().create();
 
-    record Placement(CircuitGate.Kind kind, Integer x, Integer y, String name,
-                     CircuitDefinition custom, List<Byte> inputs, Byte switchState, int turns, int bits, long word, Integer highMillis, Integer lowMillis, Integer delayMillis) {}
-
-    record Wire(Integer source, Integer output, Integer target, Integer input) {}
-
-    CircuitProject {
-        if (version != 1 || view == null || gates == null || wires == null) {
-            throw new IllegalArgumentException("Expected a version 1 EuclaseDLS project");
-        }
-        gates = List.copyOf(gates);
-        wires = List.copyOf(wires);
-    }
-
     static CircuitProject capture(CircuitDocument doc, View view) {
-        Map<CircuitGate, Integer> index = new IdentityHashMap<>();
-        List<Placement> gates = new ArrayList<>();
-        List<Wire> wires = new ArrayList<>();
-        for (CircuitGate gate : doc.gates()) {
-            index.put(gate, gates.size());
-            List<Byte> inputs = new ArrayList<>();
-            for (int i = 0; i < gate.inputs.length; i++) {
-                // Driven values are recomputed when the wires are restored.
-                inputs.add(doc.connected(gate, gate.inputPort(i)) ? (byte) 0 : gate.inputs[i].getState());
-            }
-            gates.add(new Placement(gate.kind, gate.x, gate.y,
-                    gate.label(),
-                    gate.definition instanceof CircuitDefinition custom ? custom : null,
-                    List.copyOf(inputs), gate.switchState(), gate.turns, gate.bits,
-                    gate.kind == CircuitGate.Kind.BUS_INPUT ? Bus.read(gate.outputs, 0, gate.bits) : 0, gate.highMillis(), gate.lowMillis(), gate.delayMillis()));
-        }
-        for (CircuitWire wire : doc.wires()) {
-            wires.add(new Wire(index.get(wire.source), wire.output, index.get(wire.target), wire.input));
-        }
-        return new CircuitProject(1, view, gates, wires);
-    }
-
-    private static byte binary(Byte value) {
-        if (value == null || (value != 0 && value != 1)) throw new IllegalArgumentException("Invalid signal");
-        return value;
+        return new CircuitProject(view, CircuitSnapshot.capture(doc, doc.gates(), 0, 0));
     }
 
     CircuitDocument rebuild() {
         CircuitDocument doc = new CircuitDocument();
-        for (Placement part : gates) {
-            if (part.kind == null || part.x == null || part.y == null || part.inputs == null ||
-                    (part.kind == CircuitGate.Kind.CUSTOM) != (part.custom != null)) {
-                throw new IllegalArgumentException("Invalid placement");
-            }
-            CircuitGate gate = doc.add(part.kind, part.custom, part.x, part.y, part.bits);
-            gate.restoreTiming(part.highMillis, part.lowMillis);
-            gate.restoreDelay(part.delayMillis);
-            gate.turns = Math.floorMod(part.turns, 4);
-            if (gate.label() != null) {
-                if (part.name == null || part.name.isBlank()) throw new IllegalArgumentException("Missing terminal name");
-                gate.setLabel(part.name);
-            }
-            if (part.kind == CircuitGate.Kind.BUS_INPUT) Bus.write(gate.outputs, 0, gate.bits, part.word);
-            if (gate.switchState() != null) {
-                gate.restoreSwitch(binary(part.switchState));
-            }
-            if (part.inputs.size() != gate.inputs.length) throw new IllegalArgumentException("Wrong input count");
-            for (int i = 0; i < gate.inputs.length; i++) gate.inputs[i].setState(binary(part.inputs.get(i)));
-        }
-        List<CircuitGate> placed = doc.gates();
-        for (Wire wire : wires) {
-            if (wire.source == null || wire.target == null || wire.output == null || wire.input == null ||
-                    wire.source < 0 || wire.source >= placed.size() || wire.target < 0 || wire.target >= placed.size()) {
-                throw new IllegalArgumentException("Invalid wire endpoint");
-            }
-            String result = doc.connect(placed.get(wire.source), wire.output, placed.get(wire.target), wire.input);
-            if (!"Connected.".equals(result)) throw new IllegalArgumentException(result);
-        }
+        circuit.place(doc, 0, 0);
         return doc;
+    }
+
+    // Only the file boundary needs the original flat version 1 field layout.
+    private record FileV1(int version, View view, List<FileGate> gates, List<Wire> wires) {
+        CircuitProject decode() {
+            if (version != 1 || view == null || gates == null || wires == null)
+                throw new IllegalArgumentException("Expected a version 1 EuclaseDLS project");
+            return new CircuitProject(view, new CircuitSnapshot(gates.stream().map(FileGate::decode).toList(), wires));
+        }
+    }
+
+    private record FileGate(CircuitGate.Kind kind, Integer x, Integer y, String name, CircuitDefinition custom,
+                            List<Byte> inputs, Byte switchState, int turns, int bits, long word,
+                            Integer highMillis, Integer lowMillis, Integer delayMillis,
+                            Double frequencyHz, Integer dutyPercent) {
+        static FileGate encode(Placement gate) {
+            ComponentConfig config = gate.config();
+            Byte state = switch (config) {
+                case ComponentConfig.Switch input -> input.switchState();
+                case ComponentConfig.Oscillator clock -> clock.switchState();
+                default -> null;
+            };
+            return new FileGate(gate.kind(), gate.x(), gate.y(), gate.name(), gate.custom(), gate.inputs(),
+                    state, gate.turns(), config.bits(), config instanceof ComponentConfig.BusPort bus ? bus.word() : 0,
+                    config instanceof ComponentConfig.Oscillator clock ? clock.highMillis() : null,
+                    config instanceof ComponentConfig.Oscillator clock ? clock.lowMillis() : null,
+                    config instanceof ComponentConfig.Delay delay ? delay.delayMillis() : null, null, null);
+        }
+
+        Placement decode() {
+            if (kind == null || x == null || y == null || inputs == null)
+                throw new IllegalArgumentException("Invalid placement");
+            ComponentConfig config = switch (kind) {
+                case INPUT_TERMINAL_NODE -> new ComponentConfig.Switch(ComponentConfig.binary(switchState));
+                case OSCILLATOR_TERMINAL_NODE -> oscillator();
+                case DELAY -> new ComponentConfig.Delay(delayMillis == null ? DelayGate.DEFAULT_MS : delayMillis);
+                case BUS_INPUT, BUS_OUTPUT, BINARY, DECIMAL, HEX -> new ComponentConfig.BusPort(bits, word);
+                default -> ComponentConfig.None.INSTANCE;
+            };
+            if (config.bits() != bits) throw new IllegalArgumentException("Unexpected bus width");
+            return new Placement(kind, x, y, name, custom, inputs, turns, config);
+        }
+
+        private ComponentConfig.Oscillator oscillator() {
+            byte running = ComponentConfig.binary(switchState);
+            if (frequencyHz != null && highMillis == null && lowMillis == null) {
+                int duty = dutyPercent == null ? 50 : dutyPercent;
+                if (!(frequencyHz >= 0.1 && frequencyHz <= 10) || duty < 1 || duty > 99)
+                    throw new IllegalArgumentException("Invalid legacy oscillator timing");
+                return new ComponentConfig.Oscillator(running, (int) Math.round(10.0 * duty / frequencyHz),
+                        (int) Math.round(10.0 * (100 - duty) / frequencyHz));
+            }
+            return new ComponentConfig.Oscillator(running, highMillis == null ? OscillatorNode.DEFAULT_MILLIS : highMillis,
+                    lowMillis == null ? OscillatorNode.DEFAULT_MILLIS : lowMillis);
+        }
     }
 
     static CircuitProject read(Path path) throws IOException {
         try {
-            JsonObject root = JSON.fromJson(Files.readString(path), JsonObject.class);
-            if (root == null) throw new IOException("Empty file");
-            if (root.has("gates")) {
-                for (JsonElement element : root.getAsJsonArray("gates")) {
-                    JsonObject part = element.getAsJsonObject();
-                    if (part.has("frequencyHz") && !part.has("highMillis") && !part.has("lowMillis")) {
-                        double hz = part.get("frequencyHz").getAsDouble();
-                        int duty = part.has("dutyPercent") ? part.get("dutyPercent").getAsInt() : 50;
-                        if (!(hz >= 0.1 && hz <= 10) || duty < 1 || duty > 99)
-                            throw new IllegalArgumentException("Invalid legacy oscillator timing");
-                        part.addProperty("highMillis", Math.round(10.0 * duty / hz));
-                        part.addProperty("lowMillis", Math.round(10.0 * (100 - duty) / hz));
-                    }
-                }
-            }
-            CircuitProject project = JSON.fromJson(root, CircuitProject.class);
-            if (project == null) throw new IllegalArgumentException("Empty file");
-            return project;
+            FileV1 file = JSON.fromJson(Files.readString(path), FileV1.class);
+            if (file == null) throw new IOException("Empty file");
+            return file.decode();
         } catch (RuntimeException error) {
             throw new IOException("Invalid project: " + error.getMessage(), error);
         }
@@ -122,7 +100,8 @@ record CircuitProject(int version, View view, List<Placement> gates, List<Wire> 
     void save(Path path) throws IOException {
         Path temp = Files.createTempFile(path.toAbsolutePath().getParent(), ".euclase-", ".tmp");
         try {
-            Files.writeString(temp, JSON.toJson(this));
+            FileV1 file = new FileV1(1, view, circuit.gates().stream().map(FileGate::encode).toList(), circuit.wires());
+            Files.writeString(temp, JSON.toJson(file));
             try {
                 Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException unsupported) {

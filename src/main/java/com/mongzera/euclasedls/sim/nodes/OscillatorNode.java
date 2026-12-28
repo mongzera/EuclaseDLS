@@ -6,16 +6,21 @@ import com.mongzera.euclasedls.sim.circuit.InputTerminalNode;
 public final class OscillatorNode extends InputTerminalNode {
     private boolean running = true;
     public static final int MAX_MILLIS = 10_000;
-    private int highMillis = 500;
-    private int lowMillis = 500;
+    public static final int DEFAULT_MILLIS = 500;
+    private int highMillis = DEFAULT_MILLIS;
+    private int lowMillis = DEFAULT_MILLIS;
     private int elapsed;
 
     public int highMillis() { return highMillis; }
     public int lowMillis() { return lowMillis; }
 
-    public void setTiming(int high, int low) {
+    public static void validateTiming(int high, int low) {
         if (high < 1 || high > MAX_MILLIS || low < 1 || low > MAX_MILLIS)
             throw new IllegalArgumentException("Clock durations must be 1 to 10000 ms");
+    }
+
+    public void setTiming(int high, int low) {
+        validateTiming(high, low);
         if (high == highMillis && low == lowMillis) return;
         highMillis = high;
         lowMillis = low;

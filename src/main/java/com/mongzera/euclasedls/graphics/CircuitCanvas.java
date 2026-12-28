@@ -1,8 +1,7 @@
 package com.mongzera.euclasedls.graphics;
 
 import com.mongzera.euclasedls.sim.nodes.OscillatorNode;
-import com.mongzera.euclasedls.sim.gates.DelayGate;
-import com.mongzera.euclasedls.sim.SimulationEngine;
+import com.mongzera.euclasedls.sim.SimulationClock;
 import com.mongzera.euclasedls.graphics.canvas.CanvasViewport;
 
 import com.mongzera.euclasedls.sim.circuit.CircuitDefinition;
@@ -18,9 +17,7 @@ import java.util.function.Consumer;
 public class CircuitCanvas extends JPanel {
 
     private final CircuitDocument doc;
-    private final java.util.List<OscillatorNode> runningClocks = new java.util.ArrayList<>();
-    private final java.util.List<OscillatorNode> due = new java.util.ArrayList<>();
-    private final java.util.List<DelayGate> delays = new java.util.ArrayList<>();
+    private SimulationClock clock;
     private long lastClockMillis;
     private final Timer clockTimer = new Timer(16, event -> {
         long now = System.nanoTime() / 1_000_000;
@@ -40,13 +37,8 @@ public class CircuitCanvas extends JPanel {
     }
 
     private void syncClockTimer() {
-        runningClocks.clear();
-        delays.clear();
-        for (CircuitGate gate : doc.gates()) {
-            gate.collectDelays(delays);
-            if (gate.terminal() instanceof OscillatorNode clock && clock.isRunning()) runningClocks.add(clock);
-        }
-        if (isDisplayable() && (!runningClocks.isEmpty() || !delays.isEmpty())) {
+        clock = doc.simulationClock();
+        if (isDisplayable() && clock.isActive()) {
             if (!clockTimer.isRunning()) lastClockMillis = System.nanoTime() / 1_000_000;
             clockTimer.start();
         } else {
@@ -55,22 +47,7 @@ public class CircuitCanvas extends JPanel {
     }
 
     void advanceClocks(int millis) {
-        boolean changed = false;
-        while (millis > 0) {
-            int step = Math.min(millis, 50);
-            for (OscillatorNode clock : runningClocks) step = Math.min(step, clock.millisToEdge());
-            changed |= DelayGate.advance(delays, step);
-            for (OscillatorNode clock : runningClocks) {
-                if (clock.edgeDue(step)) due.add(clock);
-            }
-            if (!due.isEmpty()) {
-                SimulationEngine.tick(() -> due.forEach(OscillatorNode::advance));
-                due.clear();
-                changed = true;
-            }
-            millis -= step;
-        }
-        if (!changed) return;
+        if (!clock.advance(millis)) return;
         updateStability();
         repaint();
     }
@@ -274,7 +251,7 @@ public class CircuitCanvas extends JPanel {
         syncClockTimer();
         updateStability();
         CircuitProject next = CircuitProject.capture(doc, viewport.snapshot());
-        if (current.gates().equals(next.gates()) && current.wires().equals(next.wires())) return;
+        if (current.circuit().equals(next.circuit())) return;
         undo.push(current);
         if (undo.size() > 100) undo.removeLast();
         current = next;
