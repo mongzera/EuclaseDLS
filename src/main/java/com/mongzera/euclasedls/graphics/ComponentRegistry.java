@@ -9,6 +9,7 @@ import com.mongzera.euclasedls.sim.circuit.GateDefinition.Basic;
 import com.mongzera.euclasedls.sim.circuit.StandardCircuits;
 import com.mongzera.euclasedls.sim.gates.DelayGate;
 import com.mongzera.euclasedls.graphics.dialogs.DeviceDialogs;
+import com.mongzera.euclasedls.graphics.GatePalette.Category;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -79,7 +80,9 @@ final class ComponentRegistry {
 
     static GatePalette createPalette(CircuitCanvas canvas) {
         GatePalette palette = new GatePalette();
-        entries.forEach((kind, entry) -> palette.addSlot(entry.label, entry.painter, () -> canvas.addGate(kind)));
+        entries.forEach((kind, entry) -> palette.addSlot(
+                entry.definition instanceof Basic ? Category.BASIC : Category.DEVICES,
+                entry.label, entry.painter, () -> canvas.addGate(kind)));
         busSlot(palette, "Bus Input", "IN", bits -> canvas.addBus(BUS_INPUT, bits));
         busSlot(palette, "Bus Output", "OUT", bits -> canvas.addBus(BUS_OUTPUT, bits));
         busSlot(palette, "Splitter", "1:N", bits -> canvas.addAdapter(bits, true));
@@ -88,14 +91,14 @@ final class ComponentRegistry {
         busSlot(palette, "Decimal", "123", bits -> canvas.addBus(DECIMAL, bits));
         busSlot(palette, "Hexadecimal", "0xF", bits -> canvas.addBus(HEX, bits));
         for (CircuitDefinition definition : StandardCircuits.ALL) {
-            palette.addSlot(definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
+            palette.addSlot(Category.STANDARD, definition.name(), GatePainter::drawCustom, () -> canvas.addCircuit(definition));
         }
         return palette;
     }
 
     private static void busSlot(GatePalette palette, String label, String symbol,
                                 java.util.function.IntConsumer place) {
-        palette.addSlot(label, DevicePainter.sourceIcon(symbol, CircuitPainter.BUS), () -> {
+        palette.addSlot(Category.DEVICES, label, DevicePainter.sourceIcon(symbol, CircuitPainter.BUS), () -> {
             int width = DeviceDialogs.chooseWidth(palette, label);
             if (width > 0) place.accept(width);
         });

@@ -17,6 +17,16 @@ import java.awt.*;
 
 public class GatePalette extends JPanel {
 
+    enum Category {
+        ALL("All Components"), BASIC("Basic Gates"), DEVICES("Devices & Buses"),
+        STANDARD("Standard Circuits"), CUSTOM("Custom Circuits");
+
+        private final String label;
+        Category(String label) { this.label = label; }
+        @Override public String toString() { return label; }
+    }
+
+    private final JComboBox<Category> category = new JComboBox<>(Category.values());
     private final JTextField search = new JTextField();
     private final List<SlotButton> components = new ArrayList<>();
     private final JLabel empty = new JLabel("No matching components", SwingConstants.CENTER);
@@ -50,7 +60,11 @@ public class GatePalette extends JPanel {
         search.putClientProperty("JTextField.placeholderText", "Search components");
         search.putClientProperty("JTextField.showClearButton", true);
         search.getAccessibleContext().setAccessibleName("Search components");
-        header.add(search, BorderLayout.SOUTH);
+        category.getAccessibleContext().setAccessibleName("Component category");
+        JPanel filters = new JPanel(new GridLayout(2, 1, 0, 6));
+        filters.add(category);
+        filters.add(search);
+        header.add(filters, BorderLayout.SOUTH);
         add(header, BorderLayout.NORTH);
 
         slots = new JPanel(new GridLayout(0, 2, 8, 8));
@@ -64,6 +78,10 @@ public class GatePalette extends JPanel {
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getVerticalScrollBar().setUnitIncrement(24);
         add(scroll, BorderLayout.CENTER);
+        category.addActionListener(event -> {
+            filter();
+            scroll.getVerticalScrollBar().setValue(0);
+        });
         search.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filter(); }
             @Override public void removeUpdate(DocumentEvent e) { filter(); }
@@ -73,8 +91,10 @@ public class GatePalette extends JPanel {
 
     private void filter() {
         String query = search.getText().strip().toLowerCase(Locale.ROOT);
+        Category selected = (Category) category.getSelectedItem();
         slots.removeAll();
         for (SlotButton slot : components) {
+            if (selected != Category.ALL && selected != slot.category) continue;
             if (slot.getText().toLowerCase(Locale.ROOT).contains(query)) slots.add(slot);
         }
         empty.setVisible(slots.getComponentCount() == 0);
@@ -91,11 +111,11 @@ public class GatePalette extends JPanel {
             IconPainter painter,
             Runnable action) {
 
-        SlotButton slot = new SlotButton(
-                name,
-                painter,
-                action
-        );
+        addSlot(Category.BASIC, name, painter, action);
+    }
+
+    void addSlot(Category group, String name, IconPainter painter, Runnable action) {
+        SlotButton slot = new SlotButton(group, name, painter, action);
 
         slot.setToolTipText(name);
         components.add(slot);
@@ -122,7 +142,7 @@ public class GatePalette extends JPanel {
     }
 
     private void registerCustom(Path file, CircuitDefinition definition, CircuitCanvas canvas) {
-        SlotButton button = new SlotButton(definition.name(), GatePainter::drawCustom,
+        SlotButton button = new SlotButton(Category.CUSTOM, definition.name(), GatePainter::drawCustom,
                 () -> canvas.addCircuit(definition));
         if (file != null) {
             SlotButton old = files.put(file, button);
@@ -187,8 +207,11 @@ public class GatePalette extends JPanel {
 
     private static final class SlotButton extends JButton {
 
-        private SlotButton(String name, IconPainter painter, Runnable action) {
+        private final Category category;
+
+        private SlotButton(Category category, String name, IconPainter painter, Runnable action) {
             super(name);
+            this.category = category;
             setPreferredSize(new Dimension(104, 80));
             setMargin(new Insets(4, 4, 4, 4));
             setHorizontalTextPosition(CENTER);

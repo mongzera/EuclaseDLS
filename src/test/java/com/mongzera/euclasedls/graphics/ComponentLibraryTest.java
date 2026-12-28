@@ -17,6 +17,50 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ComponentLibraryTest {
     @Test
+    void categoryAndSearchSurviveRefresh(@TempDir Path root) throws Exception {
+        var pass = new CircuitDefinition("Pass", List.of("A"), List.of("Y"), Map.of(),
+                List.of(new CircuitDefinition.Connection("$input", 0, "$output", 0)));
+        Path file = root.resolve("pass.json");
+        SwingUtilities.invokeAndWait(() -> {
+            var canvas = new CircuitCanvas(new CircuitDocument(), ignored -> {});
+            var palette = CircuitEditor.createPalette(canvas);
+            var category = findControl(palette, JComboBox.class);
+            var search = findControl(palette, JTextField.class);
+            palette.registerSession(pass, canvas);
+            var library = new ComponentLibrary(Map.of(file, pass), List.of());
+            palette.applyLibrary(root, library, canvas);
+            assertNotNull(findSlot(palette, file));
+            category.setSelectedItem(GatePalette.Category.BASIC);
+            assertNull(findSlot(palette, file));
+            assertNotNull(findSlot(palette, Path.of("AND")));
+            category.setSelectedItem(GatePalette.Category.STANDARD);
+            assertNotNull(findSlot(palette, Path.of("Half Adder")));
+            category.setSelectedItem(GatePalette.Category.DEVICES);
+            assertNotNull(findSlot(palette, Path.of("Bus Input")));
+            category.setSelectedItem(GatePalette.Category.CUSTOM);
+            assertNull(findSlot(palette, Path.of("Half Adder")));
+            search.setText("xyz");
+            assertNull(findSlot(palette, file));
+            palette.applyLibrary(root, library, canvas);
+            assertNull(findSlot(palette, file));
+            search.setText("PASS");
+            assertNotNull(findSlot(palette, file));
+            assertEquals(GatePalette.Category.CUSTOM, category.getSelectedItem());
+        });
+    }
+
+    private static <T> T findControl(Container parent, Class<T> type) {
+        for (Component child : parent.getComponents()) {
+            if (type.isInstance(child)) return type.cast(child);
+            if (child instanceof Container nested) {
+                T found = findControl(nested, type);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    @Test
     void refreshPreservesSessionAndPlacedGates(@TempDir Path home) throws Exception {
         Path root = home.resolve("components");
         assertTrue(ComponentLibrary.scan(root).entries().isEmpty());
